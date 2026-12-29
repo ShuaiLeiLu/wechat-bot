@@ -136,34 +136,6 @@ const contributorsDisplay = computed(() => {
   });
 });
 
-const fundingDisplay = computed(() => {
-  const funding = pluginData.value?.links?.funding;
-  if (!funding || typeof funding !== "object" || Array.isArray(funding)) {
-    return [];
-  }
-
-  const platformLabels = {
-    github: "GitHub Sponsors",
-    afdian: tm("detail.info.fundingAfdian"),
-    open_collective: "Open Collective",
-    buy_me_a_coffee: "Buy Me a Coffee",
-    patreon: "Patreon",
-    ko_fi: "Ko-fi",
-  };
-  const links = Object.entries(platformLabels).flatMap(([platform, label]) => {
-    const href = getWebHref(funding[platform]);
-    return href ? [{ label, href }] : [];
-  });
-
-  if (Array.isArray(funding.custom)) {
-    for (const value of funding.custom) {
-      const href = getWebHref(value);
-      if (href) links.push({ label: new URL(href).hostname, href });
-    }
-  }
-  return links;
-});
-
 const categoryDisplay = computed(() =>
   categoryName(
     isMarketDetail.value
@@ -171,20 +143,6 @@ const categoryDisplay = computed(() =>
       : pluginData.value?.install_source?.category,
   ),
 );
-
-const authorWebsite = computed(() => {
-  const plugin = pluginData.value || {};
-  const marketPlugin = props.marketPlugin || {};
-  return (
-    plugin.social_link ||
-    marketPlugin.social_link ||
-    plugin.author_url ||
-    marketPlugin.author_url ||
-    plugin.homepage ||
-    marketPlugin.homepage ||
-    ""
-  );
-});
 
 const repoUrl = computed(
   () => pluginData.value?.repo || props.marketPlugin?.repo || "",
@@ -289,51 +247,9 @@ const infoRows = computed(() =>
       value: supportPlatformsDisplay.value,
       kind: "platforms",
     },
-    ...(resourceLinks.value.length === 1 ? resourceLinks.value : []),
     { label: tm("detail.info.tags"), value: tagsDisplay.value, kind: "tags" },
-  ].filter((row) => row.href || row.value.length),
+  ].filter((row) => row.value.length),
 );
-
-const resourceLinks = computed(() => {
-  const links = pluginData.value?.links;
-  return [
-    {
-      label: tm("detail.info.repository"),
-      href: getWebHref(repoUrl.value, true),
-      icon: "mdi-source-branch",
-    },
-    {
-      label: tm("detail.info.pluginHomepage"),
-      href: getWebHref(links?.homepage),
-      icon: "mdi-home-outline",
-    },
-    {
-      label: tm("detail.info.authorWebsite"),
-      href: getWebHref(authorWebsite.value, true),
-      icon: "mdi-account-outline",
-    },
-    {
-      label: tm("detail.info.issues"),
-      href: getWebHref(links?.issues),
-      icon: "mdi-message-alert-outline",
-    },
-    {
-      label: tm("detail.info.documentation"),
-      href: getWebHref(links?.documentation),
-      icon: "mdi-book-open-page-variant-outline",
-    },
-    {
-      label: tm("detail.info.community"),
-      href: getWebHref(links?.community),
-      icon: "mdi-forum-outline",
-    },
-  ]
-    .filter((link) => link.href)
-    .map((link) => ({
-      ...link,
-      host: new URL(link.href).hostname,
-    }));
-});
 
 const normalizeHandlerList = (source) => {
   if (!source || typeof source !== "object") return [];
@@ -934,18 +850,7 @@ onBeforeUnmount(() => {
           >
             <dt>{{ row.label }}</dt>
             <dd>
-              <a
-                v-if="row.href"
-                class="fact-link"
-                :href="row.href"
-                :title="row.href"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {{ row.host }}
-                <v-icon icon="mdi-arrow-top-right" size="16" />
-              </a>
-              <template v-else-if="row.kind === 'tags'">
+              <template v-if="row.kind === 'tags'">
                 <v-chip
                   v-for="tag in row.value"
                   :key="tag"
@@ -1013,49 +918,6 @@ onBeforeUnmount(() => {
           </ul>
         </section>
 
-        <section v-if="resourceLinks.length > 1" class="resources">
-          <h3 class="section-title">
-            <v-icon icon="mdi-link-variant" size="20" />
-            {{ tm("detail.info.links") }}
-          </h3>
-          <div class="resource-links">
-            <a
-              v-for="link in resourceLinks"
-              :key="link.label"
-              :href="link.href"
-              :title="link.href"
-              rel="noopener noreferrer"
-              target="_blank"
-              class="resource-link"
-            >
-              <v-icon :icon="link.icon" size="18" />
-              {{ link.label }}
-              <span class="resource-host">{{ link.host }}</span>
-              <v-icon icon="mdi-arrow-top-right" size="16" />
-            </a>
-          </div>
-        </section>
-
-        <section v-if="fundingDisplay.length" class="funding">
-          <h3 class="section-title">
-            <v-icon icon="mdi-heart-outline" size="20" />
-            {{ tm("detail.info.funding") }}
-          </h3>
-          <div class="resource-links">
-            <a
-              v-for="(link, index) in fundingDisplay"
-              :key="index"
-              :href="link.href"
-              :title="link.href"
-              rel="noopener noreferrer"
-              target="_blank"
-              class="resource-link"
-            >
-              {{ link.label }}
-              <v-icon icon="mdi-arrow-top-right" size="16" />
-            </a>
-          </div>
-        </section>
       </div>
     </section>
   </div>
@@ -1184,8 +1046,7 @@ onBeforeUnmount(() => {
   color: var(--muted);
 }
 
-.plugin-facts,
-.funding {
+.plugin-facts {
   grid-column: 1 / -1;
 }
 
@@ -1247,8 +1108,7 @@ onBeforeUnmount(() => {
 }
 
 .contributor,
-.email,
-.resource-link {
+.email {
   color: inherit;
   font-weight: 500;
   text-decoration: none;
@@ -1281,43 +1141,10 @@ onBeforeUnmount(() => {
   color: color-mix(in srgb, rgb(var(--v-theme-warning)), currentColor 45%);
 }
 
-.resource-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.resource-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  padding: 8px 12px;
-  border-radius: var(--astrbot-radius-control);
-  background: var(--soft-bg);
-  font-size: 0.875rem;
-}
-
-.resource-host {
-  font-size: 0.8125rem;
-  color: var(--muted);
-  margin-inline-start: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-.fact-link:hover,
 a.contributor:hover,
 .email:hover,
-.command-cell__toggle:hover,
-.resource-link:hover {
+.command-cell__toggle:hover {
   color: rgb(var(--v-theme-primary));
-}
-
-.resource-link:hover {
-  background: rgba(var(--v-theme-primary), 0.08);
 }
 
 .handler-list:not(.handler-list--compact),
@@ -1390,16 +1217,6 @@ a.contributor:hover,
 
 .handler-list--compact .handler-name {
   flex: auto;
-}
-
-@container (min-width: 800px) {
-  .plugin-info:has(.contributors) .resources .resource-link {
-    width: 100%;
-  }
-
-  .plugin-info:has(.contributors):has(.resources) {
-    grid-template-columns: minmax(0, 3fr) minmax(310px, 2fr);
-  }
 }
 
 @container (max-width: 760px) {

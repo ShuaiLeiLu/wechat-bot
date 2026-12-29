@@ -496,6 +496,26 @@ paths:
         "200":
           $ref: "#/components/responses/Ok"
 
+  /api/v1/wechatpadpro/settings:
+    get:
+      tags: [Bots]
+      summary: Load WeChat groups and AI options for the dashboard
+      operationId: getWechatPadSettings
+      parameters:
+        - name: bot_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: force
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          $ref: "#/components/responses/Ok"
+
   /api/v1/bots/by-id:
     get:
       tags: [Bots]

@@ -27,6 +27,7 @@ class PlatformAdapterType(enum.Flag):
     WEIXIN_OC = enum.auto()
     MATTERMOST = enum.auto()
     WEBCHAT = enum.auto()
+    WECHATPADPRO = enum.auto()
     ALL = enum.auto()
 
 
@@ -48,6 +49,7 @@ ADAPTER_NAME_2_TYPE = {
     "misskey": PlatformAdapterType.MISSKEY,
     "line": PlatformAdapterType.LINE,
     "matrix": PlatformAdapterType.MATRIX,
+    "wechatpadpro": PlatformAdapterType.WECHATPADPRO,
     "weixin_oc": PlatformAdapterType.WEIXIN_OC,
     "mattermost": PlatformAdapterType.MATTERMOST,
     "webchat": PlatformAdapterType.WEBCHAT,

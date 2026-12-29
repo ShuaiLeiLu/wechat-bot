@@ -1630,8 +1630,42 @@ class BotConfigService:
     def get_bot_stats(self) -> dict:
         return self.core_lifecycle.platform_manager.get_all_stats()
 
+    def _validate_pad(self, config: dict) -> None:
+        if config.get("type") != "wechatpadpro":
+            return
+        from astrbot.core.platform.sources.wechatpadpro.policy import (
+            PadSettings,
+            model_options,
+        )
+
+        settings = PadSettings.from_bot(config)
+        models = {
+            p.meta().id: p for p in self.core_lifecycle.provider_manager.provider_insts
+        }
+        if settings.pad_model and settings.pad_model not in models:
+            raise ValueError("Unknown WeChat chat model")
+        for model_id, tuning in settings.pad_tuning.items():
+            if model_id not in models:
+                continue
+            defaults = model_options(models[model_id].provider_config)
+            if tuning.context > defaults["limit"]:
+                raise ValueError("Context length exceeds model capacity")
+            if tuning.thinking is not None and defaults["thinking"] is None:
+                raise ValueError(
+                    "This model does not support DeepSeek thinking controls"
+                )
+        if (
+            settings.pad_persona
+            and not self.core_lifecycle.persona_mgr.get_persona_v3_by_id(
+                settings.pad_persona
+            )
+        ):
+            raise ValueError("Unknown WeChat persona")
+        config.update(settings.model_dump())
+
     async def create_bot(self, config: dict) -> None:
         config.pop("logo_token", None)
+        self._validate_pad(config)
         bot_id = config.get("id")
         if not bot_id:
             raise ValueError("Bot config must have an 'id' field")
@@ -1646,6 +1680,7 @@ class BotConfigService:
 
     async def update_bot(self, bot_id: str, config: dict) -> None:
         config.pop("logo_token", None)
+        self._validate_pad(config)
         if config.get("id") != bot_id:
             raise ValueError("Bot id cannot be changed")
         ensure_platform_webhook_config(config)

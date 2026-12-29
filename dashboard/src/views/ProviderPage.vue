@@ -70,8 +70,6 @@
                   <ProviderSourceSubtitle
                     class="provider-config-subtitle"
                     :api-base="selectedProviderSource.api_base"
-                    :sponsor="selectedSponsor"
-                    :tm="tm"
                   />
                 </div>
 
@@ -364,7 +362,6 @@ const {
   providers,
   selectedProviderType,
   selectedProviderSource,
-  selectedSponsor,
   availableModels,
   loadingSources,
   loadingModels,

@@ -34,6 +34,7 @@ from astrbot.core.agent.message import (
 from astrbot.core.agent.tool import ToolSet
 from astrbot.core.exceptions import EmptyModelOutputError, ToolCallArgumentError
 from astrbot.core.message.message_event_result import MessageChain
+from astrbot.core.platform.astr_message_event import current_message_event
 from astrbot.core.provider.entities import (
     LLMResponse,
     TokenUsage,
@@ -53,7 +54,7 @@ from astrbot.core.utils.string_utils import normalize_and_dedupe_strings
 
 from ..headers import build_conversation_headers
 from ..register import register_provider_adapter
-from .chat_request import chat_request
+from .chat_request import chat_request, current_chat_origin
 from .request_retry import retry_provider_request
 
 
@@ -239,6 +240,26 @@ class ProviderOpenAIOfficial(Provider):
 
         active_payloads = payloads
         active_extra_body = extra_body
+        # Request-local overrides apply to both streaming chat and direct calls.
+        # Never alter the shared provider or another conversation's defaults.
+        event = current_message_event.get()
+        overrides = event.get_extra("chat_thinking") if event is not None else None
+        if event is None and (origin := current_chat_origin.get()) is not None:
+            overrides = origin.thinking
+        if isinstance(overrides, dict) and (
+            choice := overrides.get(self.provider_config.get("id"))
+        ):
+            enabled, effort = choice
+            active_payloads = dict(payloads)
+            active_extra_body = dict(extra_body)
+            for data in (active_payloads, active_extra_body):
+                data.pop("reasoning_effort", None)
+                data.pop("thinking", None)
+            active_extra_body["thinking"] = {
+                "type": "enabled" if enabled else "disabled"
+            }
+            if enabled:
+                active_extra_body["reasoning_effort"] = effort
 
         def _create_request():
             request_kwargs: dict[str, Any] = {

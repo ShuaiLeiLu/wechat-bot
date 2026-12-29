@@ -95,7 +95,11 @@ async def run_prepared_turn(
                 scope = copy_context()
             scope.run(
                 current_chat_origin.set,
-                ChatOrigin(event.unified_msg_origin, session.id),
+                ChatOrigin(
+                    event.unified_msg_origin,
+                    session.id,
+                    thinking=event.get_extra("chat_thinking"),
+                ),
             )
             session.prepare(runner, max_steps)
             with turn.hooks._bind(runner.agent_hooks, runner.run_context):

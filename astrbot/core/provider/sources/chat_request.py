@@ -34,6 +34,7 @@ class ChatOrigin:
 
     umo: str
     conversation_id: str
+    thinking: dict[str, tuple[bool, str]] | None = None
 
 
 current_chat_origin: ContextVar[ChatOrigin | None] = ContextVar(

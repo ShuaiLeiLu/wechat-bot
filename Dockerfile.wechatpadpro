@@ -1,0 +1,9 @@
+FROM soulter/astrbot:v4.30.5
+WORKDIR /AstrBot
+# Use the upstream image for its system and Python dependencies only.
+RUN uv pip install --system --no-deps 'astrbot-plugin-sdk @ https://files.pythonhosted.org/packages/c1/ca/ff80ddb6ec9b5b08cdd1ea3bb95e9ddcb9dd389d46cdb103b19d1f426fe4/astrbot_plugin_sdk-0.0.1a1-py3-none-any.whl#sha256=a606b14906a47b91816f3c52c4814fe6c902ac3fef65fbcefd5934eb83a80f51' && rm -rf /AstrBot/astrbot
+COPY astrbot /AstrBot/astrbot
+COPY main.py runtime_bootstrap.py pyproject.toml uv.lock /AstrBot/
+COPY dashboard/dist /AstrBot/astrbot/dashboard/dist
+RUN python -c "from astrbot import __version__; from pathlib import Path; Path('astrbot/dashboard/dist/assets/version').write_text(__version__)"
+CMD ["python","main.py","--webui-dir","/AstrBot/astrbot/dashboard/dist"]

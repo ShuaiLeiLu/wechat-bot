@@ -1963,6 +1963,29 @@ class TestBuildMainAgent:
         assert kwargs["llm_compress_provider"] is mock_provider
 
     @pytest.mark.asyncio
+    async def test_model_context_override_only_applies_to_matching_provider(
+        self, mock_context, mock_provider, mock_event
+    ):
+        mock_provider.provider_config["max_context_tokens"] = 500000
+        mock_event.get_extra.return_value = {"test-provider": 128000}
+        backup = MagicMock(spec=Provider)
+        backup.provider_config = {"id": "backup", "max_context_tokens": 8192}
+        with patch.object(native_execution, "AgentRunner") as runner:
+            runner.return_value.reset = AsyncMock()
+            await native_execution.create_native_runner(
+                context=mock_context,
+                provider=mock_provider,
+                request=ProviderRequest(prompt="Hello"),
+                config=ama.MainAgentBuildConfig(tool_call_timeout=60),
+                agent_context=SimpleNamespace(event=mock_event),
+                fallback_providers=[backup],
+            )
+        kwargs = runner.return_value.reset.await_args.kwargs
+        assert kwargs["max_context_tokens"] == 128000
+        assert kwargs["fallback_context_limits"] == {"backup": 8192}
+        assert mock_provider.provider_config["max_context_tokens"] == 500000
+
+    @pytest.mark.asyncio
     async def test_missing_compression_provider_does_not_use_chat_model(
         self, mock_context, mock_provider
     ):

@@ -119,20 +119,37 @@ async def apply_persona(
         platform_name=event.get_platform_name(),
     )
 
+    # WeChat overrides only the voice of the bot, never its tool or skill permissions.
+    pad_prompt = ""
+    if event.get_platform_name() == "wechatpadpro":
+        selected = event.get_extra("pad_persona")
+        if selected:
+            template = plugin_context.persona_manager.get_persona_v3_by_id(selected)
+            if template is not None:
+                persona_id = selected
+                pad_prompt = template["prompt"]
+        else:
+            pad_prompt = event.get_extra("pad_prompt") or ""
+
     event.set_extra("_trace_persona_id", persona_id)
 
     set_persona_custom_error_message_on_event(
         event, extract_persona_custom_error_message_from_persona(persona)
     )
 
-    if persona:
-        # Inject persona system prompt
-        if prompt := persona["prompt"]:
+    if persona or pad_prompt:
+        if prompt := pad_prompt or (persona or {}).get("prompt"):
             req._set_core_section(
                 "persona",
                 f"\n<persona_instructions>\n{prompt}\n</persona_instructions>\n",
             )
-        if begin_dialogs := copy.deepcopy(persona.get("_begin_dialogs_processed")):
+        if (
+            not pad_prompt
+            and persona
+            and (
+                begin_dialogs := copy.deepcopy(persona.get("_begin_dialogs_processed"))
+            )
+        ):
             req.contexts[:0] = begin_dialogs
     elif (
         use_webchat_special_default

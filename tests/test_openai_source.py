@@ -3300,6 +3300,7 @@ async def test_openai_handle_api_error_reraises_parser_errors(err):
     finally:
         await provider.terminate()
 
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("streaming", [False, True], ids=["standard", "stream"])
 @pytest.mark.parametrize(
@@ -3344,6 +3345,7 @@ async def test_openrouter_anthropic_cache_control_overrides(
         captured.update(kwargs)
         base = {"id": "or-1", "created": 0, "model": kwargs["model"]}
         if streaming:
+
             async def _stream():
                 yield ChatCompletionChunk.model_validate(
                     {
@@ -3394,3 +3396,64 @@ async def test_openrouter_anthropic_cache_control_overrides(
         assert "cache_control" not in extra_body
     else:
         assert extra_body.get("cache_control") == expected_cache
+
+
+@pytest.mark.asyncio
+async def test_detached_chat_thinking_isolated_from_shared_provider():
+    import json
+
+    from astrbot.core.provider.sources.chat_request import (
+        ChatOrigin,
+        current_chat_origin,
+    )
+
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.read()))
+        return httpx.Response(
+            200,
+            json={
+                "id": "chatcmpl-test",
+                "model": "deepseek-v41",
+                "object": "chat.completion",
+                "created": 0,
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": "ok"},
+                        "finish_reason": "stop",
+                    }
+                ],
+            },
+        )
+
+    defaults = {"thinking": {"type": "enabled"}, "reasoning_effort": "high"}
+    provider = _make_provider({"model": "deepseek-v41", "custom_extra_body": defaults})
+    provider.client._client._mounts.clear()
+    provider.client._client._transport = httpx.MockTransport(handler)
+    try:
+        for key, enabled in (
+            ("test-openai", True),
+            ("test-openai", False),
+            ("other", False),
+        ):
+            token = current_chat_origin.set(
+                ChatOrigin("pad:GroupMessage:room", "test", {key: (enabled, "max")})
+            )
+            try:
+                await provider.text_chat(prompt="hello")
+            finally:
+                current_chat_origin.reset(token)
+        assert bodies[0]["reasoning_effort"] == "max"
+        assert (
+            bodies[1]["thinking"] == {"type": "disabled"}
+            and "reasoning_effort" not in bodies[1]
+        )
+        assert (
+            bodies[2]["thinking"] == {"type": "enabled"}
+            and bodies[2]["reasoning_effort"] == "high"
+        )
+        assert defaults["reasoning_effort"] == "high"
+    finally:
+        await provider.terminate()

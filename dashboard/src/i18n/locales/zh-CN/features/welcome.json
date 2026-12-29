@@ -6,9 +6,6 @@
     "newYear": "新年快乐！"
   },
   "subtitle": "欢迎使用 AstrBot，看看今日的运行情况，并继续完善配置。",
-  "announcement": {
-    "title": "公告"
-  },
   "onboard": {
     "title": "快速引导",
     "subtitle": "完成基础配置，立即开始使用 AstrBot。",
@@ -41,15 +38,6 @@
     "step3HelpItem3": "如需更多细化权限与能力配置，可前往 配置文件 -> AI -> 能力 -> 使用电脑能力 继续设置。",
     "progress": "{count} / 3 已完成",
     "learnMore": "了解权限范围"
-  },
-  "resources": {
-    "title": "相关资源",
-    "githubDesc": "给 AstrBot 点个 Star 吧！",
-    "docsTitle": "文档",
-    "docsDesc": "查阅 AstrBot 的官方文档。",
-    "afdianTitle": "爱发电",
-    "afdianDesc": "通过爱发电支持 AstrBot 团队。",
-    "subtitle": "文档、社区与生态资源，帮助你更好地使用 AstrBot。"
   },
   "metrics": {
     "title": "今日运行情况",

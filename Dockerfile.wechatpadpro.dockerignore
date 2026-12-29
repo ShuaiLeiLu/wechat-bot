@@ -1,0 +1,11 @@
+**
+!astrbot/
+!astrbot/**
+astrbot/dashboard/dist
+**/__pycache__/
+!main.py
+!runtime_bootstrap.py
+!pyproject.toml
+!uv.lock
+!dashboard/dist/
+!dashboard/dist/**

@@ -287,7 +287,7 @@
     },
     "agent_computer_use": {
       "description": "Agent Computer Use",
-      "hint": "Allows the AstrBot to access and use your computer or an sandbox environment to perform more complex tasks. See: [Agent Sandbox Environment](https://docs.astrbot.app/en/use/astrbot-agent-sandbox.html).",
+      "hint": "Allows the AstrBot to access and use your computer or an sandbox environment to perform more complex tasks. See: Agent Sandbox Environment.",
       "provider_settings": {
         "computer_use_runtime": {
           "description": "Computer Use Runtime",
@@ -455,7 +455,7 @@
     },
     "proactive_capability": {
       "description": "Proactive Agent",
-      "hint": "AstrBot will wake up, run your tasks, and deliver the results to you. See [Proactive Agent](https://docs.astrbot.app/en/use/proactive-agent.html)",
+      "hint": "AstrBot will wake up, run your tasks, and deliver the results to you. See Proactive Agent",
       "provider_settings": {
         "proactive_capability": {
           "add_cron_tools": {
@@ -466,7 +466,7 @@
       }
     },
     "truncate_and_compress": {
-      "hint": "[Context Management](https://docs.astrbot.app/en/use/context-compress.html)",
+      "hint": "Context Management",
       "description": "Context Management Strategy",
       "agent": { "config": { "compression": {
         "instruction": {
@@ -950,6 +950,19 @@
       "only_use_webhook_url_to_send": {
         "description": "Send Replies via Webhook Only",
         "hint": "When enabled, all WeCom AI Bot replies are sent through msg_push_webhook_url. The message push webhook supports more message types (such as images, files, etc.). If you do not need the typing effect, it is strongly recommended to use this option. "
+      },
+      "pad_url": {
+        "description": "WeChatPadPro HTTP"
+      },
+      "pad_ws": {
+        "description": "WeChatPadPro WebSocket"
+      },
+      "pad_token": {
+        "description": "Access Token"
+      },
+      "pad_groups": {
+        "description": "Allowed WeChat groups",
+        "hint": "Enter one full ID ending in @chatroom per item. Empty disables all replies."
       },
       "weixin_oc_base_url": {
         "description": "API Base URL",

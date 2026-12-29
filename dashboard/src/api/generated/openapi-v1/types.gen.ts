@@ -1192,6 +1192,17 @@ export type ListBotStatsResponse = (SuccessEnvelope);
 
 export type ListBotStatsError = unknown;
 
+export type GetWechatPadSettingsData = {
+    query: {
+        bot_id: string;
+        force?: boolean;
+    };
+};
+
+export type GetWechatPadSettingsResponse = (SuccessEnvelope);
+
+export type GetWechatPadSettingsError = unknown;
+
 export type GetBotByIdData = {
     query: {
         bot_id: string;

@@ -80,22 +80,6 @@
         <span>{{ tm('search.noResult') }}</span>
       </div>
 
-      <footer v-if="visibleSections.length > 0" class="config-workspace__help">
-        {{ tm('help.helpPrefix') }}
-        <a href="https://docs.astrbot.app/" target="_blank" rel="noopener noreferrer">
-          {{ tm('help.documentation') }}
-        </a>
-        {{ tm('help.helpMiddle') }}
-        <a
-          :href="locale.startsWith('zh-')
-            ? 'https://docs.astrbot.app/community.html'
-            : 'https://docs.astrbot.app/en/community.html'"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {{ tm('help.support') }}
-        </a>{{ tm('help.helpSuffix') }}
-      </footer>
     </main>
   </div>
 </template>
@@ -104,7 +88,7 @@
 import AiConfigPanel from '@/components/config/AiConfigPanel.vue';
 import AstrBotConfigV4 from '@/components/shared/AstrBotConfigV4.vue';
 import PluginSetSelector from '@/components/shared/PluginSetSelector.vue';
-import { useI18n, useModuleI18n } from '@/i18n/composables';
+import { useModuleI18n } from '@/i18n/composables';
 
 const SECTION_ORDER = ['ai_group', 'platform_group', 'access_group', 'plugin_group', 'ext_group'];
 const SECTION_ICONS = {
@@ -143,7 +127,6 @@ export default {
     }
   },
   setup() {
-    const { locale } = useI18n();
     const { tm: tmConfig } = useModuleI18n('features/config');
     const { tm: tmMetadata } = useModuleI18n('features/config-metadata');
     const { tm: sharedTm } = useModuleI18n('core/shared');
@@ -156,7 +139,7 @@ export default {
       return tmConfig(key);
     };
 
-    return { locale, tm, sharedTm };
+    return { tm, sharedTm };
   },
   data() {
     return {
@@ -384,17 +367,7 @@ export default {
   font-size: 0.84rem;
 }
 
-.config-workspace__help {
-  margin-top: 8px;
-  color: rgba(var(--v-theme-on-surface), 0.56);
-  font-size: 0.76rem;
-  line-height: 1.5;
-}
 
-.config-workspace__help a {
-  color: rgb(var(--v-theme-primary));
-  text-decoration: none;
-}
 
 @media (max-width: 720px) {
   .config-workspace {

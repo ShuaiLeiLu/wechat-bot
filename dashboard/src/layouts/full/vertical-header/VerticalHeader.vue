@@ -990,11 +990,6 @@ const languages = computed(() =>
   })),
 );
 const currentLocale = computed(() => locale.value);
-const cliUpdateGuideUrl = computed(() =>
-  currentLocale.value === "zh-CN"
-    ? "https://docs.astrbot.app/deploy/update#package"
-    : "https://docs.astrbot.app/en/deploy/update#package",
-);
 const changeLanguage = async (langCode: string) => {
   await switchLanguage(langCode as Locale);
   mainMenuOpen.value = false;
@@ -1460,18 +1455,6 @@ onMounted(async () => {
                     <div class="text-subtitle-1 font-weight-medium">
                       {{ updateProgressMessage }}
                     </div>
-                    <a
-                      v-if="
-                        updateProgress.status === 'error' &&
-                        updateProgress.error_code === 'cli_update_required'
-                      "
-                      :href="cliUpdateGuideUrl"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="text-primary"
-                    >
-                      {{ t("core.header.updateDialog.progress.cliUpdateGuide") }}
-                    </a>
                     <div class="text-caption text-medium-emphasis">
                       {{ t("core.header.updateDialog.progress.target") }}
                       {{ updateProgress.version || "latest" }}
@@ -1593,15 +1576,6 @@ onMounted(async () => {
                   {{
                     t("core.header.updateDialog.preReleaseWarning.description")
                   }}
-                  <a
-                    href="https://github.com/AstrBotDevs/AstrBot/issues"
-                    target="_blank"
-                    class="text-decoration-none"
-                  >
-                    {{
-                      t("core.header.updateDialog.preReleaseWarning.issueLink")
-                    }}
-                  </a>
                 </div>
               </v-alert>
 

@@ -1,9 +1,7 @@
 {
   "hero": {
     "title": "AstrBot",
-    "subtitle": "A project out of interests and loves ❤️",
-    "starButton": "Star this project! 🌟",
-    "issueButton": "Submit Issue"
+    "subtitle": "A project out of interests and loves ❤️"
   },
   "contributors": {
     "title": "Contributors",

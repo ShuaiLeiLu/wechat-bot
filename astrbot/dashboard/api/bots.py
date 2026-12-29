@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import aiohttp
 from fastapi import APIRouter, Depends, Query, Request
 
-from astrbot.dashboard.responses import error, ok
+from astrbot.dashboard.responses import ApiError, error, ok
 from astrbot.dashboard.schemas import BotCleanupTarget, BotConfigRequest, EnabledPatch
 from astrbot.dashboard.services.config_service import BotConfigService
 
-from .auth import AuthContext, ScopeDependency
+from .auth import AuthContext, ScopeDependency, require_dashboard_user
 
 router = APIRouter(tags=["Bots"])
 legacy_router = APIRouter(
@@ -91,6 +92,61 @@ async def list_bot_stats(
     service: BotConfigService = Depends(get_service),
 ):
     return ok(service.get_bot_stats())
+
+
+@router.get("/wechatpadpro/settings")
+async def wechat_pad_settings(
+    bot_id: str,
+    force: bool = False,
+    _username: str = Depends(require_dashboard_user),
+    service: BotConfigService = Depends(get_service),
+):
+    """Load the saved platform's groups, chat models and persona choices."""
+    from astrbot.core.platform.sources.wechatpadpro.policy import model_options
+
+    core = service.core_lifecycle
+    bot = service.get_bot(bot_id)["bot"]
+    if bot.get("type") != "wechatpadpro":
+        raise ApiError("Not a WeChatPadPro instance")
+    agent = core.astrbot_config["agent"]["config"]
+    result = {
+        "models": [p.meta().id for p in core.provider_manager.provider_insts],
+        "model_options": {
+            p.meta().id: model_options(p.provider_config)
+            for p in core.provider_manager.provider_insts
+        },
+        "personas": [
+            {"id": p.persona_id, "prompt": p.system_prompt}
+            for p in await core.persona_mgr.get_all_personas()
+        ],
+        "default_model": agent.get("model", {}).get("provider_id", ""),
+        "default_persona": agent.get("persona", {}).get("persona_id", ""),
+        "default_prompt": agent.get("persona", {}).get("system_prompt", ""),
+        "groups": None,
+        "complete": False,
+    }
+    platform = next(
+        (
+            p
+            for p in core.platform_manager.get_insts()
+            if p.meta().id == bot_id and p.meta().name == "wechatpadpro"
+        ),
+        None,
+    )
+    if platform:
+        try:
+            result.update(await platform.list_groups(force))
+        except (
+            aiohttp.ClientError,
+            TimeoutError,
+            RuntimeError,
+            ValueError,
+            AttributeError,
+            TypeError,
+        ):
+            # Keep model and persona controls usable during a gateway outage.
+            result["groups"] = None
+    return ok(result)
 
 
 @router.get("/bots/by-id")

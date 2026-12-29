@@ -1,9 +1,7 @@
 ﻿{
     "hero": {
         "title": "AstrBot",
-        "subtitle": "Проект, рожденный из интереса и любви ❤️",
-        "starButton": "Star этот проект! 🌟",
-        "issueButton": "Сообщить об ошибке"
+        "subtitle": "Проект, рожденный из интереса и любви ❤️"
     },
     "contributors": {
         "title": "Контрибьюторы",

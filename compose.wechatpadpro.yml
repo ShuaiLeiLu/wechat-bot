@@ -1,0 +1,51 @@
+name: astrbot-pad
+services:
+  astrbot:
+    build:
+      context: .
+      dockerfile: Dockerfile.wechatpadpro
+      network: host
+    depends_on:
+      qwen:
+        condition: service_healthy
+    image: astrbot-pad:local
+    restart: unless-stopped
+    network_mode: host
+    user: "${PAD_UID:-1000}:${PAD_GID:-1000}"
+    env_file:
+      - ./data/ops/chat-provider.env
+    environment:
+      TZ: Asia/Shanghai
+      PYTHONDONTWRITEBYTECODE: "1"
+      HOME: /AstrBot/data
+      ASTRBOT_DASHBOARD_HOST: 127.0.0.1
+    volumes:
+      - ./data/pad:/AstrBot/data
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:6185/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    logging:
+      options: {max-size: "10m", max-file: "3"}
+  qwen:
+    image: ghcr.io/ggml-org/llama.cpp:server-arm64
+    pull_policy: never
+    restart: unless-stopped
+    network_mode: host
+    user: "${PAD_UID:-1000}:${PAD_GID:-1000}"
+    volumes:
+      - ./data/models:/models:ro
+    command: ["-m","/models/qwen.gguf","--alias","qwen3-4b","--host","127.0.0.1","--port","18685","-ngl","0","-t","6","-c","8192","-np","1","--jinja","--reasoning","off","--no-ui","--api-key-file","/models/key"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:18685/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging:
+      options: {max-size: "10m", max-file: "3"}

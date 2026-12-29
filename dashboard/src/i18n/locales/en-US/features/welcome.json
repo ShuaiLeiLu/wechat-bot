@@ -6,9 +6,6 @@
     "newYear": "Happy New Year!"
   },
   "subtitle": "Welcome to AstrBot. See how things are running today and continue your setup.",
-  "announcement": {
-    "title": "Announcement"
-  },
   "onboard": {
     "title": "Quick Onboarding",
     "subtitle": "Complete the basics and start using AstrBot.",
@@ -41,15 +38,6 @@
     "step3HelpItem3": "For more detailed control, configure the Computer Access options under Config -> AI -> Capabilities -> Agent Computer Use.",
     "progress": "{count} / 3 complete",
     "learnMore": "About these permissions"
-  },
-  "resources": {
-    "title": "Resources",
-    "githubDesc": "Give us a Star!",
-    "docsTitle": "Documentation",
-    "docsDesc": "Read the official AstrBot documentation.",
-    "afdianTitle": "Afdian",
-    "afdianDesc": "Support the AstrBot team on Afdian.",
-    "subtitle": "Documentation, community, and resources for getting more from AstrBot."
   },
   "metrics": {
     "title": "Today's activity",

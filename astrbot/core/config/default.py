@@ -405,6 +405,26 @@ CONFIG_METADATA_2 = {
                         "lark_encrypt_key": "",
                         "lark_verification_token": "",
                     },
+                    "WeChatPadPro": {
+                        "id": "wechatpadpro",
+                        "type": "wechatpadpro",
+                        "enable": True,
+                        "pad_url": "http://127.0.0.1:18062",
+                        "pad_ws": "ws://127.0.0.1:18089/ws/sync",
+                        "pad_token": "",
+                        "pad_groups": [],
+                        "pad_private": "off",
+                        "pad_friends": [],
+                        "pad_reply": "mention_commands",
+                        "pad_model": "",
+                        "pad_tuning": {},
+                        "pad_persona": "",
+                        "pad_prompt": "",
+                        "pad_points": True,
+                        "pad_meme": True,
+                        "pad_fortune": True,
+                        "pad_soup": True,
+                    },
                     "个人微信": {
                         "id": "weixin_personal",
                         "type": "weixin_oc",
@@ -1118,6 +1138,38 @@ CONFIG_METADATA_2 = {
                         "description": "统一 Webhook 模式",
                         "type": "bool",
                         "hint": "Webhook 模式下使用 AstrBot 统一 Webhook 入口，无需单独开启端口。回调地址为 /api/platform/webhook/{webhook_uuid}。",
+                    },
+                    "pad_url": {"description": "WeChatPadPro HTTP", "type": "string"},
+                    "pad_ws": {
+                        "description": "WeChatPadPro WebSocket",
+                        "type": "string",
+                    },
+                    "pad_token": {
+                        "description": "Access Token",
+                        "type": "string",
+                        "secret": True,
+                    },
+                    **{
+                        name: {"invisible": True, "type": kind}
+                        for name, kind in {
+                            "pad_private": "string",
+                            "pad_friends": "list",
+                            "pad_reply": "string",
+                            "pad_model": "string",
+                            "pad_persona": "string",
+                            "pad_prompt": "string",
+                            "pad_points": "bool",
+                            "pad_meme": "bool",
+                            "pad_fortune": "bool",
+                            "pad_soup": "bool",
+                        }.items()
+                    },
+                    "pad_tuning": {"invisible": True, "type": "object", "items": {}},
+                    "pad_groups": {
+                        "invisible": True,
+                        "description": "允许回复的微信群",
+                        "type": "list",
+                        "hint": "每项填写完整的群 ID（以 @chatroom 结尾）。空列表时保持静默。",
                     },
                     **PERSONAL_WECHAT_CONFIG_METADATA,
                     "webhook_uuid": {
@@ -4334,7 +4386,6 @@ CONFIG_METADATA_3 = {
             },
             "proactive_capability": {
                 "description": "主动型 Agent",
-                "hint": "https://docs.astrbot.app/use/proactive-agent.html",
                 "type": "object",
                 "items": {
                     "provider_settings.proactive_capability.add_cron_tools": {

@@ -55,11 +55,16 @@ async def create_native_runner(
     from astrbot.core.utils.llm_metadata import LLM_METADATAS
     from astrbot.core.utils.media_utils import model_image_max_size
 
+    event_limits = agent_context.event.get_extra("chat_context_limits") or {}
+
     def _resolve_max_context_tokens(candidate: Provider) -> int:
         override = request.model if candidate is provider else None
         model_info = LLM_METADATAS.get(override or candidate.get_model())
         limit = model_info.get("limit") if isinstance(model_info, dict) else None
         for value in (
+            event_limits.get(candidate.provider_config.get("id"))
+            if isinstance(event_limits, dict)
+            else None,
             candidate.provider_config.get("max_context_tokens"),
             limit.get("context") if isinstance(limit, dict) else None,
             config.fallback_max_context_tokens,

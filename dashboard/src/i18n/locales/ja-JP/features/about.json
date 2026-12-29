@@ -1,9 +1,7 @@
 {
   "hero": {
     "title": "AstrBot",
-    "subtitle": "AstrBot は、複数のプラットフォームと大規模言語モデルに対応したオープンソースのチャットボット開発フレームワークです。",
-    "starButton": "このプロジェクトに Star を付ける 🌟",
-    "issueButton": "Issue を送信"
+    "subtitle": "AstrBot は、複数のプラットフォームと大規模言語モデルに対応したオープンソースのチャットボット開発フレームワークです。"
   },
   "contributors": {
     "title": "コントリビューター",

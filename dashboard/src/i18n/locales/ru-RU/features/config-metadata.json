@@ -375,7 +375,7 @@
         },
         "agent_computer_use": {
             "description": "Использование компьютера (Agent Computer Use)",
-            "hint": "Позволяет AstrBot получать доступ к вашему компьютеру или песочнице для выполнения сложных задач. Подробнее: [Среда песочницы Agent](https://docs.astrbot.app/en/use/astrbot-agent-sandbox.html).",
+            "hint": "Позволяет AstrBot получать доступ к вашему компьютеру или песочнице для выполнения сложных задач. Подробнее: Среда песочницы Agent.",
             "provider_settings": {
                 "computer_use_runtime": {
                     "description": "Среда выполнения (Runtime)",
@@ -547,7 +547,7 @@
         },
         "proactive_capability": {
             "description": "Проактивный агент",
-            "hint": "AstrBot будет просыпаться, выполнять ваши задачи и сообщать о результатах. См. [Проактивный агент](https://docs.astrbot.app/en/use/proactive-agent.html)",
+            "hint": "AstrBot будет просыпаться, выполнять ваши задачи и сообщать о результатах. См. Проактивный агент",
             "provider_settings": {
                 "proactive_capability": {
                     "add_cron_tools": {
@@ -558,7 +558,7 @@
             }
         },
         "truncate_and_compress": {
-            "hint": "[Управление контекстом](https://docs.astrbot.app/en/use/context-compress.html)",
+            "hint": "Управление контекстом",
             "description": "Стратегия управления контекстом",
             "agent": {
                 "config": {
@@ -1055,6 +1055,19 @@
             "only_use_webhook_url_to_send": {
                 "description": "Отправлять ответы только через Webhook",
                 "hint": "Все ответы WeCom AI Bot будут идти через вебхук пуш-сообщений. Поддерживает больше типов контента."
+            },
+            "pad_url": {
+              "description": "WeChatPadPro HTTP"
+            },
+            "pad_ws": {
+              "description": "WeChatPadPro WebSocket"
+            },
+            "pad_token": {
+              "description": "Access Token"
+            },
+            "pad_groups": {
+              "description": "Разрешённые группы WeChat",
+              "hint": "Введите ID с окончанием @chatroom. Пустой список отключает ответы."
             },
             "weixin_oc_base_url": {
                 "description": "URL API iLink",

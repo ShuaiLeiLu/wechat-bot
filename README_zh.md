@@ -1,248 +1,199 @@
 <p align="center">
-  <img src="./docs/public/images/astrbot-banner-zh-CN.webp" alt="AstrBot – 在聊天工具中打造你想要的 AI Agent。">
+  <img src="./docs/public/images/astrbot-banner-zh-CN.webp" alt="AstrBot Pad 微信群聊二开版">
+</p>
+
+<h1 align="center">AstrBot · Pad 协议微信群聊版</h1>
+
+<p align="center">
+  <strong>基于 <a href="https://github.com/AstrBotDevs/AstrBot">AstrBot</a> 的二次开发项目，深度集成 WeChatPadPro（Pad 协议）微信群聊管理、精细化回复策略、单实例模型/人格定制与内置群聊娱乐玩法。</strong>
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/21369">
-    <img src="https://trendshift.io/api/badge/repositories/21369" alt="AstrBot | Trendshift" width="250">
-  </a>
-  <a href="https://hellogithub.com/repository/AstrBotDevs/AstrBot">
-    <img src="https://api.hellogithub.com/v1/widgets/recommend.svg?rid=d127d50cd5e54c5382328acc3bb25483&claim_uid=ZO9by7qCXgSd6Lp&t=2" alt="AstrBot | HelloGitHub" width="250">
-  </a>
+  <a href="https://github.com/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/Based%20on-AstrBot%20v4.30.5-76bad9" alt="Based on AstrBot"></a>
+  <img src="https://img.shields.io/badge/WeChat-Pad%20Protocol%20(WeChatPadPro)-07c160" alt="WeChat Pad Protocol">
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.12+-3776ab" alt="Python 3.12+"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue" alt="AGPL-3.0"></a>
 </p>
 
 <p align="center">
+  <a href="#pad-协议微信群聊核心特性"><strong>Pad 协议微信群聊</strong></a>
+  &nbsp; · &nbsp;
   <a href="#快速开始"><strong>快速开始</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://astrbot.app/"><strong>文档</strong></a>
+  <a href="#微信群聊接入与配置"><strong>配置指南</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://cloud.astrbot.app/market"><strong>插件市场</strong></a>
+  <a href="#内置群聊娱乐指令"><strong>群聊娱乐指令</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://blog.astrbot.app/"><strong>博客</strong></a>
+  <a href="#二开说明与开源协议"><strong>二开说明</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AstrBotDevs/AstrBot/releases/latest"><img src="https://img.shields.io/github/v/release/AstrBotDevs/AstrBot?color=76bad9" alt="最新版本"></a>
-  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.12+-blue.svg" alt="Python"></a>
-  <a href="https://hub.docker.com/r/soulter/astrbot"><img src="https://img.shields.io/docker/pulls/soulter/astrbot.svg?color=76bad9" alt="Docker 拉取次数"></a>
-  <a href="https://deepwiki.com/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/Ask-DeepWiki-007ec6" alt="Ask DeepWiki"></a>
-  <a href="https://zread.ai/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/Ask-Zread-00b0aa" alt="Ask Zread"></a>
-  <a href="https://gitcode.com/AstrBotDevs/AstrBot"><img src="https://gitcode.com/AstrBotDevs/AstrBot/star/badge.svg" alt="G-Star"></a>
+  <strong>简体中文</strong> · <a href="./README.md">English</a>
 </p>
 
 ---
 
-<p align="center">AstrBot 是一个用于创建和部署聊天机器人的开源 AI 智能体平台。你可以接入 AI 模型，用插件扩展机器人的功能，让它在 QQ、微信、飞书、Telegram、Discord 等聊天应用中运行。</p>
+> [!NOTE]
+> **二次开发声明**：本项目是基于开源项目 [AstrBotDevs/AstrBot](https://github.com/AstrBotDevs/AstrBot)（基线版本 `v4.30.5`）的**独立二次开发版本**，遵循原项目的 [AGPL-3.0](./LICENSE) 开源协议，与 AstrBot 官方团队无隶属关系。在完整保留 AstrBot 多平台接入、多模型路由、插件扩展与 Agent 运行框架的基础上，本项目重点围绕 **Pad 协议微信群聊（WeChatPadPro）** 进行了原生适配、WebUI 深度管理与自托管体验优化。
 
 <p align="center">
-  <a href="./README.md">English</a> ·
-  <a href="./README_zh-TW.md">繁體中文</a> ·
-  <a href="./README_ja.md">日本語</a> ·
-  <a href="./README_fr.md">Français</a> ·
-  <a href="./README_es.md">Español</a> ·
-  <a href="./README_ru.md">Русский</a>
+  <img src="./docs/public/images/astrbot-dashboard-zh-CN.webp" alt="控制面板预览">
 </p>
 
-<p align="center">
-  <img src="./docs/public/images/astrbot-dashboard-zh-CN.webp" alt="AstrBot 控制面板和插件市场">
-</p>
+## Pad 协议微信群聊核心特性
 
-## 主要功能
+### 1. 原生 WeChatPadPro（Pad 协议）接入
+- **直连免 Webhook**：直接对接已在线的 WeChatPadPro 网关（HTTP API + WebSocket `wechatpad.message.v2` 消息流），通过 `X-Access-Token` 鉴权，无需额外暴露公网回调地址。
+- **稳定收发与保活**：支持文本消息、群内 `@` 提及与图片发送（`Msg/SendTxt`、`Msg/UploadImg`），内置 WebSocket 心跳与指数退避自动重连（2s–60s）。
 
-1. 💯 免费 & 开源。
-2. ✨ 内置出色的智能体运行框架（Agent Harness）。
-3. 🧩 [3000+ 个插件](https://cloud.astrbot.app/)可一键安装。
-4. 🌐 支持接入 QQ、微信、飞书、钉钉、Telegram、Slack 以及[更多平台](#支持的消息平台)。
-5. 🛡️ [Agent Sandbox](https://docs.astrbot.app/use/astrbot-agent-sandbox.html) 支持在隔离环境中安全地执行代码、调用 Shell，并在会话内复用资源。
-6. 🌈 支持 Web ChatUI。
+### 2. 微信群聊可视化白名单管理
+- 在 WebUI 的 **机器人 → 微信群** 中自动拉取当前登录账号的微信群列表，支持按**群名、备注或群 ID（`@chatroom`）**快速搜索与“仅看已选”筛选。
+- 支持手动强制刷新群列表；若网关临时异常导致刷新失败，**自动保留原有勾选**，不会意外丢失配置。
+- **默认静默 / 白名单生效**：仅向勾选启用的群聊回复，取消全部勾选即可立即停止群聊回复。
+
+### 3. 精细化群聊与私聊回复策略
+群聊支持 4 种回复策略（仅对已勾选的微信群生效）：
+
+| 策略模式 | 配置值 | 行为说明 |
+|---------|--------|---------|
+| **@机器人或指令（默认）** | `mention_commands` | `@机器人` 触发对话，直接发送 `/` 开头指令即可响应 |
+| **仅 @机器人** | `mention` | 日常聊天与 `/` 指令均需先通过微信 `@` 功能选中机器人 |
+| **仅娱乐指令** | `commands` | 仅响应 `/` 开头的内置群娱乐指令，关闭群聊闲聊 |
+| **所有群消息** | `all` | 回复群内普通文字消息，自动忽略仅 `@` 其他群成员的消息 |
+
+- **防误触与消息防护**：基于微信原生 `@` 元数据（`mentioned_user_ids`）判定触发，避免群内重名误触发；自动忽略机器人自身发言、启动前历史记录及超过 2 分钟的旧消息，并内置消息 ID 去重。
+- **独立好友私聊控制**：新建实例默认**关闭私聊回复**，支持 `关闭` / `仅回复指定好友（按 wxid）` / `回复所有通讯录好友` 三档策略；自动同步通讯录并过滤非好友、公众号（`gh_*`）及微信系统通知账号。
+
+### 4. 单实例模型、推理与人格定制
+- **独立模型绑定**：可为每个微信机器人单独选择对话模型（或跟随会话配置），统一服务于群聊、私聊与海龟汤裁判。
+- **请求级推理与上下文调优**：支持为所选模型单独调整**思考模式开关**、**推理强度（`low` / `high` / `max`）**与**上下文窗口（token 上限）**，仅对当前微信实例生效，不修改全局模型提供商配置；开启推理时微信端只发送最终回答。
+- **专属人格与提示词**：支持引用人格库模板或编写当前微信机器人专属的提示词，仅调整角色与说话风格，**不额外授予工具或技能权限**。
+
+### 5. 内置群聊娱乐玩法（`pad_games`）
+无需额外安装第三方插件，可在 WebUI **娱乐功能** 标签页按需独立开关：
+
+- **签到与积分**：按北京时间（`Asia/Shanghai`）每日签到领 10 分，按会话与成员独立持久化存储（SQLite）。
+- **每日运势**：按群/私聊、成员与日期生成每日签文。
+- **表情包斗图**：支持自定义最多 12 字文案（或随机文案）实时生成表情包图片发送（依赖系统 `Noto Sans CJK` 字体）。
+- **海龟汤推理**：内置 6 道精选谜题，由当前配置的聊天模型担任裁判回答是非题；每群同时进行一局，30 分钟无结束或服务重启后自动失效。
+
+### 6. 精简自托管 WebUI
+- 针对 WeChatPadPro 实例提供专属 5 标签页管理界面（**微信群 / 回复策略 / 模型与人格 / 娱乐功能 / 接入与会话**）。
+- 移除了上游面向公共分发的公告弹窗、赞助入口与外部推广卡片，更适合私有化长期自托管运行。
+
+---
+
+## 内置群聊娱乐指令
+
+在已启用的微信群或好友私聊中发送以下指令即可体验（受当前群回复策略与功能开关控制）：
+
+| 指令 | 说明 |
+|------|------|
+| `/娱乐菜单` 或 `/群娱乐` | 查看当前已开启的玩法与指令列表 |
+| `/签到` | 每日签到领取 10 积分（北京时间每日重置） |
+| `/积分` | 查询本会话内的个人累计积分 |
+| `/今日运势` 或 `/运势` | 抽取今日运势签（仅供娱乐） |
+| `/斗图 [文案]` | 生成表情包图片，文案最多 12 字，留空随机生成 |
+| `/开始海龟汤 [1-6]` | 随机开局，或指定 1–6 号题开启海龟汤推理 |
+| `/海龟汤提问 <是非问题>` | 向大模型裁判提出不超过 160 字的是非问题（回答：是 / 否 / 无关） |
+| `/公布答案` 或 `/结束海龟汤` | 由开局人或管理员揭晓汤底并结束本局 |
+
+---
 
 ## 快速开始
 
-### 在雨云上一键部署
+### 前置条件
+1. 已部署并登录在线的 **WeChatPadPro** 网关服务，准备好对应的 **HTTP 根地址**、**WebSocket 同步地址** 与 **Access Token**。
+2. 如需使用 `/斗图` 功能，请确保运行环境中安装了 `Noto Sans CJK` 字体。
 
-对于希望一键部署并让 AstrBot 24 小时在线、且不想自行管理服务器的用户，我们推荐使用雨云的一键云部署服务 ☁️：
+### 方式一：Docker Compose 部署（推荐）
 
-[![Deploy on RainYun](https://rainyun-apps.cn-nb1.rains3.com/materials/deploy-on-rainyun-en.svg)](https://app.rainyun.com/apps/rca/store/5994?ref=NjU1ODg0)
+仓库内置了面向 Pad 协议微信的专用镜像与编排文件：[Dockerfile.wechatpadpro](./Dockerfile.wechatpadpro) 与 [compose.wechatpadpro.yml](./compose.wechatpadpro.yml)。
 
-### 一键部署
+1. 构建前端 WebUI 静态资源（镜像构建时会打包 `dashboard/dist`）：
+   ```bash
+   cd dashboard
+   pnpm install
+   pnpm build
+   cd ..
+   ```
+2. 准备配置文件：
+   - 创建 `./data/ops/chat-provider.env`（填入模型提供商所需环境变量；无额外变量可建空文件）。
+   - `compose.wechatpadpro.yml` 默认包含一个基于 `llama.cpp` 的本地 `qwen` 推理服务示例（需在 `./data/models/` 下准备 `qwen.gguf` 与 `key`）。若你仅使用云端 API，可直接仅启动 `astrbot` 服务。
+3. 启动服务：
+   ```bash
+   # 启动完整编排（astrbot + 本地 qwen）
+   docker compose -f compose.wechatpadpro.yml up -d --build
 
-macOS / Linux / WSL:
+   # 或仅启动 astrbot（使用远程/外部模型 API 时）
+   docker compose -f compose.wechatpadpro.yml up -d --build --no-deps astrbot
+   ```
+4. 浏览器访问 `http://127.0.0.1:6185` 打开 WebUI 管理面板。
 
-```bash
-curl -fsSL https://docs.astrbot.app/install.sh | bash
-```
-
-Windows (PowerShell):
-
-```powershell
-irm https://docs.astrbot.app/install.ps1 | iex
-```
-
-后续升级请运行 `uv tool upgrade astrbot --python 3.12`。
-
-### Docker 部署
-
-适合熟悉容器、需要更稳定的生产环境部署方式的用户。
-
-请参考官方文档 [使用 Docker 部署 AstrBot](https://docs.astrbot.app/deploy/astrbot/docker.html#%E4%BD%BF%E7%94%A8-docker-%E9%83%A8%E7%BD%B2-astrbot)。
-
-### 桌面客户端部署
-
-适合在桌面端使用 AstrBot、并以 ChatUI 为主要入口的用户。
-
-前往 [AstrBot-desktop](https://github.com/AstrBotDevs/AstrBot-desktop) 下载并安装；该方式面向桌面使用，不推荐服务器场景。
-
-### 启动器部署
-
-适合希望快速部署、让多个实例在独立环境中运行的桌面用户。
-
-前往 [AstrBot Launcher](https://github.com/Raven95676/astrbot-launcher) 下载并安装。
-
-**更多部署方式**
-
-若你需要面板化或更高自定义部署，可参考 [宝塔面板](https://docs.astrbot.app/deploy/astrbot/btpanel.html)、[1Panel](https://docs.astrbot.app/deploy/astrbot/1panel.html)、[CasaOS](https://docs.astrbot.app/deploy/astrbot/casaos.html) 和 [源码部署](https://docs.astrbot.app/deploy/astrbot/cli.html)。
-
-## ❤️ 赞助商
-
-欢迎通过 [Afdian](https://afdian.com/a/astrbot_team) 或者[通过邮件](mailto:community@astrbot.app) 赞助我们。
-
-<p align="center">
-  <a target="_blank" href="https://astrbot.app/#/sponsors">
-    <img alt="sponsors" src="https://sponsors.astrbot.app/?v=1">
-  </a>
-</p>
-
-
-## 支持的消息平台
-
-将 AstrBot 连接到你常用的聊天平台。
-
-| 平台 | 维护方 |
-|---------|---------------|
-| **QQ** | 官方维护 |
-| **OneBot v11** | 官方维护 |
-| **个人微信** | 官方维护 |
-| **Telegram** | 官方维护 |
-| **企微应用 & 企微智能机器人** | 官方维护 |
-| **微信公众号** | 官方维护 |
-| **飞书** | 官方维护 |
-| **钉钉** | 官方维护 |
-| **Slack** | 官方维护 |
-| **Discord** | 官方维护 |
-| **LINE** | 官方维护 |
-| **Satori** | 官方维护 |
-| **KOOK** | 官方维护 |
-| **Misskey** | 官方维护 |
-| **Mattermost** | 官方维护 |
-| **WhatsApp（将支持）** | 官方维护 |
-| [**Matrix**](https://github.com/stevessr/astrbot_plugin_matrix_adapter) | 社区维护 |
-| [**Rocket.Chat**](https://github.com/NET-Homeless/astrbot_plugin_rocket_chat_adapter) | 社区维护 |
-| [**VoceChat**](https://github.com/HikariFroya/astrbot_plugin_vocechat) | 社区维护 |
-
-## 支持的模型提供商
-
-| 提供商 | 类型 |
-|---------|---------------|
-| OpenAI 及兼容服务 | LLM |
-| Anthropic | LLM |
-| Google Gemini | LLM |
-| Moonshot AI | LLM |
-| 智谱 AI | LLM |
-| DeepSeek | LLM |
-| Ollama (本地部署) | LLM |
-| LM Studio (本地部署) | LLM |
-| [MiraRouter](https://mirarouter.com/) | LLM (API 网关, 支持所有模型) |
-| [胜算云](https://www.shengsuanyun.com/?from=CH_T70U2X9L) | LLM |
-| [AIHubMix](https://aihubmix.com/?aff=4bfH) | LLM (API 网关, 支持所有模型) |
-| [优云智算](https://www.compshare.cn/?ytag=GPU_YY-gh_astrbot&referral_code=FV7DcGowN4hB5UuXKgpE74) | LLM (API 网关, 支持所有模型) |
-| [302.AI](https://share.302.ai/rr1M3l) | LLM (API 网关, 支持所有模型)|
-| [小马算力](https://www.tokenpony.cn/3YPyf) | LLM (API 网关, 支持所有模型)|
-| [硅基流动](https://docs.siliconflow.cn/cn/usercases/use-siliconcloud-in-astrbot) | LLM (API 网关, 支持所有模型)  |
-| [PPIO 派欧云](https://ppio.com/user/register?invited_by=AIOONE) | LLM (API 网关, 支持所有模型) |
-| ModelScope | LLM |
-| OneAPI | LLM |
-| Dify | LLMOps 平台 |
-| 阿里云百炼应用 | LLMOps 平台 |
-| Coze | LLMOps 平台 |
-| OpenAI Whisper | 语音转文本 |
-| SenseVoice | 语音转文本 |
-| Xiaomi MiMo Omni | 语音转文本 |
-| [DeepSeek STT](https://api-docs.deepseek.com/zh-cn/guides/asr/) | 语音转文本 |
-| OpenAI TTS | 文本转语音 |
-| [DeepSeek TTS](https://api-docs.deepseek.com/zh-cn/guides/tts/) | 文本转语音 |
-| Gemini TTS | 文本转语音 |
-| GPT-Sovits-Inference | 文本转语音 |
-| GPT-Sovits | 文本转语音 |
-| FishAudio | 文本转语音 |
-| Edge TTS | 文本转语音 |
-| 阿里云百炼 TTS | 文本转语音 |
-| Azure TTS | 文本转语音 |
-| Minimax TTS | 文本转语音 |
-| Xiaomi MiMo TTS | 文本转语音 |
-| 火山引擎 TTS | 文本转语音 |
-
-## ❤️ 贡献
-
-欢迎任何 Issues/Pull Requests！只需要将你的更改提交到此项目 ：)
-
-### 如何贡献
-
-你可以通过查看问题或帮助审核 PR（拉取请求）来贡献。任何问题或 PR 都欢迎参与，以促进社区贡献。当然，这些只是建议，你可以以任何方式进行贡献。对于新功能的添加，请先通过 Issue 讨论。
-
-### 开发环境
-
-AstrBot 使用 `uv` 管理依赖，并使用 `ruff` 进行代码格式化和检查。
+### 方式二：源码部署（Python 3.12+）
 
 ```bash
-git clone https://github.com/AstrBotDevs/AstrBot
-cd AstrBot
+# 1. 安装后端依赖（使用 uv）
+uv sync
+
+# 2. 启动后端与 WebUI（默认 http://localhost:6185）
+uv run main.py
+```
+
+如需本地开发或重新构建前端 Dashboard（仅使用 `pnpm`）：
+
+```bash
+cd dashboard
+pnpm install
+pnpm dev      # 开发模式：http://localhost:3000
+# pnpm build  # 生产构建
+```
+
+---
+
+## 微信群聊接入与配置
+
+详细说明也可查阅仓库内文档：[docs/zh/platform/start.md](./docs/zh/platform/start.md)。
+
+1. 打开 WebUI，进入 **机器人 → 创建机器人**，选择 **WeChatPadPro**。
+2. 在 **接入与会话** 标签页填写连接信息：
+   - **WeChatPadPro HTTP**：网关 HTTP 根地址，宿主机同网络默认 `http://127.0.0.1:18062`（末尾**无需**加 `/api`）。
+   - **WeChatPadPro WebSocket**：消息同步地址，默认 `ws://127.0.0.1:18089/ws/sync`。
+   - **Access Token**：在线微信账号对应的访问令牌。
+3. 点击右上角 **保存更改** 建立连接后，按需切换右侧标签完成精细配置：
+   - **微信群**：刷新并勾选允许机器人回复的目标群聊。
+   - **回复策略**：选择群聊回复模式，并按需决定是否开启好友私聊。
+   - **模型与人格**：绑定对话模型、调整推理/上下文参数，设置聊天人格或专属提示词。
+   - **娱乐功能**：分别开关签到积分、每日运势、表情包斗图与海龟汤。
+4. 每次修改后点击右上角 **保存更改** 即刻生效。
+
+---
+
+## 继承自 AstrBot 的完整能力
+
+本项目在强化 Pad 协议微信群聊的同时，完整保留了 AstrBot 的核心能力：
+
+- **多消息平台接入**：除本项目重点新增的 **WeChatPadPro（Pad 协议微信群聊 / 私聊）** 外，继续支持 QQ、OneBot v11、个人微信、企业微信 & 企微智能机器人、微信公众号、飞书、钉钉、Telegram、Discord、Slack、LINE、Satori、KOOK、Misskey、Mattermost 等平台。
+- **多模型与服务支持**：支持 OpenAI 及兼容接口、Anthropic、Google Gemini、DeepSeek、智谱 AI、Moonshot AI、Ollama、LM Studio、llama.cpp 等本地/云端模型，以及 Dify、阿里云百炼、Coze、STT 语音转文本与 TTS 文本转语音服务。
+- **插件与智能体框架**：支持 AstrBot 插件体系、内置 Agent Harness、Agent Sandbox 隔离沙箱与 Web ChatUI。
+
+---
+
+## 本地开发与测试
+
+本项目使用 `uv` 管理 Python 依赖、`ruff` 进行格式化与代码检查、`pytest` 运行测试：
+
+```bash
 uv sync --group dev
-pip install pre-commit
-pre-commit install
 uv run ruff format .
 uv run ruff check .
+uv run pytest tests/test_wechatpadpro.py
 ```
 
-## 🌍 社区
+---
 
-### QQ 群组
+## 二开说明与开源协议
 
-我们有 18 个以上的交流群，详情请参阅[社区](https://docs.astrbot.app/community.html)。
-
-### Discord 频道
-
-<a href="https://discord.gg/hAVk6tgV36"><img alt="Discord_community" src="https://img.shields.io/badge/Discord-AstrBot-purple?style=for-the-badge&color=76bad9"></a>
-
-## ❤️ Special Thanks
-
-特别感谢所有 Contributors 和插件开发者对 AstrBot 的贡献 ❤️
-
-<a href="https://github.com/AstrBotDevs/AstrBot/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=AstrBotDevs/AstrBot&max=500&columns=17" />
-</a>
-
-开源伙伴 ❤️
-
-- [NapNeko/NapCatQQ](https://github.com/NapNeko/NapCatQQ) - 出色的猫猫框架
-- [Mai-with-u/MaiBot](https://github.com/Mai-with-u/MaiBot) - QQ 中强大的“数字生命”！
-
-## ⭐ Star History
-
-> [!TIP]
-> 如果本项目对您的生活 / 工作产生了帮助，或者您关注本项目的未来发展，请给项目 Star，这是我们维护这个开源项目的动力 <3
-
-<div align="center">
-
-[![Star History Chart](https://api.star-history.com/svg?repos=astrbotdevs/astrbot&type=Date)](https://star-history.com/#astrbotdevs/astrbot&Date)
-
-</div>
-
-<div align="center">
-
-_陪伴与能力从来不应该是对立面。我们希望创造的是一个既能理解情绪、给予陪伴，也能可靠完成工作的机器人。_
-
-_私は、高性能ですから!_
-
-<img src="https://files.astrbot.app/watashiwa-koseino-desukara.gif" width="100"/>
-
-</div>
+- **上游项目与致谢**：本项目基于 [AstrBotDevs/AstrBot](https://github.com/AstrBotDevs/AstrBot) 二次开发，衷心感谢 AstrBot 团队及所有上游贡献者与插件开发者。如需使用原版 AstrBot、查阅上游完整文档或参与上游社区交流，请访问 [AstrBot 官方仓库](https://github.com/AstrBotDevs/AstrBot) 与 [AstrBot 文档](https://astrbot.app/)。
+- **开源协议**：遵循上游项目的 **GNU Affero General Public License v3.0（[AGPL-3.0](./LICENSE)）**。
+- **使用提示**：Pad 协议微信接入仅供学习研究与合规的自托管效率场景使用，请务必遵守微信平台规范及当地法律法规，合理控制群聊触发频率以降低账号风控风险。

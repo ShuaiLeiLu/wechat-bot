@@ -1,247 +1,199 @@
 <p align="center">
-  <img src="./docs/public/images/astrbot-banner.webp" alt="AstrBot – The building blocks for your AI agent in every chat.">
+  <img src="./docs/public/images/astrbot-banner.webp" alt="AstrBot — WeChat Pad Protocol Edition">
+</p>
+
+<h1 align="center">AstrBot · WeChat Pad Protocol Edition</h1>
+
+<p align="center">
+  <strong>A secondary development (fork) based on <a href="https://github.com/AstrBotDevs/AstrBot">AstrBot</a>, featuring native WeChatPadPro (Pad protocol) WeChat group chat management, granular reply policies, per-bot model & persona tuning, and built-in group activities.</strong>
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/21369">
-    <img src="https://trendshift.io/api/badge/repositories/21369" alt="AstrBot | Trendshift" width="250">
-  </a>
+  <a href="https://github.com/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/Based%20on-AstrBot%20v4.30.5-76bad9" alt="Based on AstrBot"></a>
+  <img src="https://img.shields.io/badge/WeChat-Pad%20Protocol%20(WeChatPadPro)-07c160" alt="WeChat Pad Protocol">
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.12+-3776ab" alt="Python 3.12+"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue" alt="AGPL-3.0"></a>
 </p>
 
 <p align="center">
+  <a href="#wechat-pad-protocol-group-chat-highlights"><strong>WeChat Pad Group Chat</strong></a>
+  &nbsp; · &nbsp;
   <a href="#quick-start"><strong>Quick Start</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://astrbot.app/"><strong>Documentation</strong></a>
+  <a href="#wechatpadpro-setup"><strong>Configuration</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://cloud.astrbot.app/market"><strong>Plugin Market</strong></a>
+  <a href="#built-in-group-activity-commands"><strong>Group Activities</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://blog.astrbot.app/"><strong>Blog</strong></a>
+  <a href="#attribution--license"><strong>Attribution & License</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/AstrBotDevs/AstrBot/releases/latest"><img src="https://img.shields.io/github/v/release/AstrBotDevs/AstrBot?color=76bad9" alt="Release"></a>
-  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.12+-blue.svg" alt="Python"></a>
-  <a href="https://hub.docker.com/r/soulter/astrbot"><img src="https://img.shields.io/docker/pulls/soulter/astrbot.svg?color=76bad9" alt="Docker Pulls"></a>
-  <a href="https://deepwiki.com/AstrBotDevs/AstrBot"><img src="https://img.shields.io/badge/Ask-DeepWiki-007ec6" alt="Ask DeepWiki"></a>
+  <strong>English</strong> · <a href="./README_zh.md">简体中文</a>
 </p>
 
 ---
 
-<p align="center">The open-source AI agent platform for creating and deploying bots across your messaging apps. Connect your AI models, extend your bots with plugins, and bring it to QQ, Weixin, Feishu, Telegram, Discord, and more.</p>
+> [!NOTE]
+> **Fork & Secondary Development Notice**: This repository is an **independent secondary development (fork)** based on [AstrBotDevs/AstrBot](https://github.com/AstrBotDevs/AstrBot) (baseline `v4.30.5`), licensed under [AGPL-3.0](./LICENSE), and is not affiliated with the official AstrBot team. While preserving AstrBot's multi-platform adapters, LLM providers, plugin system, and agent runtime, this edition focuses on native **Pad-protocol WeChat (`WeChatPadPro`)** group & private chat capabilities and a streamlined self-hosted WebUI.
 
 <p align="center">
-  <a href="./README_zh.md">简体中文</a> ·
-  <a href="./README_zh-TW.md">繁體中文</a> ·
-  <a href="./README_ja.md">日本語</a> ·
-  <a href="./README_fr.md">Français</a> ·
-  <a href="./README_es.md">Español</a> ·
-  <a href="./README_ru.md">Русский</a>
+  <img src="./docs/public/images/astrbot-dashboard.webp" alt="Dashboard Preview">
 </p>
 
+## WeChat Pad Protocol Group Chat Highlights
 
-<p align="center">
-  <img src="./docs/public/images/astrbot-dashboard.webp" alt="AstrBot Dashboard and Plugin Market">
-</p>
+### 1. Native WeChatPadPro (Pad Protocol) Integration
+- **Direct Gateway Connection (No Webhook Needed)**: Connects directly to an already-logged-in WeChatPadPro gateway via HTTP API and WebSocket (`wechatpad.message.v2` feed) with `X-Access-Token` authentication.
+- **Reliable Messaging & Auto-Reconnect**: Supports text messages, `@` mentions, and image uploads (`Msg/SendTxt`, `Msg/UploadImg`), with WebSocket heartbeats and exponential-backoff reconnection (2s–60s).
 
+### 2. Visual WeChat Group Whitelist Management
+- Automatically loads the connected WeChat account's group list in WebUI (**Platforms → Groups**), with instant search by **group name, alias, or `@chatroom` ID**, plus a "Selected only" filter.
+- Supports on-demand manual refresh while **preserving existing selections** if a refresh fails.
+- **Fail-Closed by Default**: Only replies in explicitly selected groups; clearing all selections immediately pauses group replies.
 
+### 3. Granular Group & Private Reply Policies
+Four group reply modes (applied only to selected groups):
 
-## Key Features
+| Mode | Config Value | Behavior |
+|------|--------------|----------|
+| **@Bot or Commands (Default)** | `mention_commands` | Chat when `@` mentioned; trigger `/` commands directly |
+| **@Bot Only** | `mention` | Both chatting and `/` commands require `@` mentioning the bot |
+| **Activities Only** | `commands` | Responds only to `/` built-in activity commands; disables casual chat |
+| **All Group Messages** | `all` | Replies to normal text messages while ignoring messages that only `@` other members |
 
-1. 💯 Free & Open Source.
-2. ✨ Excellent built-in agent harness.
-3. 🧩 [3000+ plugins](https://cloud.astrbot.app/) available for one-click installation.
-4. 🌐 Integration with QQ, WeChat, Feishu, DingTalk, Telegram, Slack, and [more](#supported-messaging-platforms).
-5. 🛡️ [Agent Sandbox](https://docs.astrbot.app/use/astrbot-agent-sandbox.html) for isolated, safe execution of code, shell calls, and session-level resource reuse.
-6. 🌈 Web ChatUI support.
+- **Anti-Noise & Safety Guards**: Detects mentions strictly from WeChat's native `mentioned_user_ids` metadata (never fragile nickname text matching); ignores self-sent messages, pre-startup history, and messages older than 2 minutes, with message ID deduplication.
+- **Independent Private Chat Policy**: Direct replies start **disabled (`off`)** on new instances, with options for `off`, `selected` (by friend `wxid`), or `all` contacts. Syncs the contact list automatically and filters out non-contacts, official accounts (`gh_*`), and WeChat system accounts.
+
+### 4. Per-Bot Model, Reasoning & Persona Overrides
+- **Dedicated Chat Model**: Select a specific chat model per WeChat bot (or inherit session defaults) for group chat, private chat, and puzzle judging.
+- **Request-Scoped Reasoning & Context Controls**: Override **thinking mode**, **reasoning effort (`low` / `high` / `max`)**, and **context window token limit** per WeChat bot without mutating shared provider defaults. When reasoning is enabled, only the final answer is sent to WeChat.
+- **Voice-Only Persona & Custom Prompt**: Pick a prompt from the persona library or write a bot-specific prompt. Overrides style and voice only—never grants extra tool or skill permissions.
+
+### 5. Built-in Group Activities (`pad_games`)
+Ready out of the box with individual WebUI toggles under **Activities**:
+
+- **Daily Check-in & Points**: Daily +10 points check-in (resets at midnight `Asia/Shanghai`), persisted per conversation and member in SQLite.
+- **Daily Fortune**: Deterministic daily fortune draw per room and member.
+- **Captioned Meme Generator**: Generates captioned meme images on the fly (up to 12 characters or random captions; requires `Noto Sans CJK` font).
+- **Lateral Thinking Puzzles (海龟汤)**: 6 built-in puzzles judged by the bot's configured LLM (`是` / `否` / `无关`); one active game per conversation, expiring after 30 minutes or restart.
+
+### 6. Streamlined Self-Hosted WebUI
+- Dedicated 5-tab WeChatPadPro management view (**Groups / Replies / Model & persona / Activities / Connection & sessions**).
+- Removed upstream promotional banners, sponsor widgets, and external announcement popups for a clean self-hosted experience.
+
+---
+
+## Built-in Group Activity Commands
+
+Use these commands in enabled WeChat groups or private chats (subject to your reply policy and activity toggles):
+
+| Command | Description |
+|---------|-------------|
+| `/娱乐菜单` or `/群娱乐` | List currently enabled activities and commands |
+| `/签到` | Daily check-in (+10 points, resets at midnight Asia/Shanghai) |
+| `/积分` | Check your cumulative score in the current conversation |
+| `/今日运势` or `/运势` | Draw today's fortune (for fun) |
+| `/斗图 [caption]` | Generate a meme image (up to 12 chars, or random if omitted) |
+| `/开始海龟汤 [1-6]` | Start a random puzzle or choose puzzle #1–6 |
+| `/海龟汤提问 <question>` | Ask the LLM judge a yes/no question (up to 160 chars) |
+| `/公布答案` or `/结束海龟汤` | Reveal the answer and end the round (host or admin only) |
+
+---
 
 ## Quick Start
 
-### One-Click Cloud Deployment (RainYun)
+### Prerequisites
+1. A running and logged-in **WeChatPadPro** gateway with its **HTTP base URL**, **WebSocket sync URL**, and **Access Token**.
+2. `Noto Sans CJK` installed in the runtime environment if you enable the `/斗图` meme generator.
 
-For users who want one-click 24-hour-online deployment and do not want to manage servers themselves, we recommend RainYun's one-click cloud deployment service ☁️:
+### Option 1: Docker Compose (Recommended)
 
-[![Deploy on RainYun](https://rainyun-apps.cn-nb1.rains3.com/materials/deploy-on-rainyun-en.svg)](https://app.rainyun.com/apps/rca/store/5994?ref=NjU1ODg0)
+This repository includes dedicated Pad-edition container files: [Dockerfile.wechatpadpro](./Dockerfile.wechatpadpro) and [compose.wechatpadpro.yml](./compose.wechatpadpro.yml).
 
-### One-Click Deployment
+1. Build the dashboard frontend (`dashboard/dist` is copied into the image):
+   ```bash
+   cd dashboard
+   pnpm install
+   pnpm build
+   cd ..
+   ```
+2. Prepare runtime configuration:
+   - Create `./data/ops/chat-provider.env` for your LLM provider environment variables (an empty file works if none are needed).
+   - `compose.wechatpadpro.yml` also includes an optional local `llama.cpp` (`qwen`) service example expecting `qwen.gguf` and `key` under `./data/models/`. If you use external/cloud APIs only, start just the `astrbot` service.
+3. Start the stack:
+   ```bash
+   # Start full compose stack (astrbot + local qwen)
+   docker compose -f compose.wechatpadpro.yml up -d --build
 
-macOS / Linux / Windows WSL:
+   # Or start astrbot only (when using remote/external LLM APIs)
+   docker compose -f compose.wechatpadpro.yml up -d --build --no-deps astrbot
+   ```
+4. Open the WebUI at `http://127.0.0.1:6185`.
 
-```bash
-curl -fsSL https://docs.astrbot.app/install.sh | bash
-# For future upgrades, please use `uv tool upgrade astrbot --python 3.12`
-```
-
-Windows (PowerShell):
-
-```powershell
-irm https://docs.astrbot.app/install.ps1 | iex
-# For future upgrades, please use `uv tool upgrade astrbot --python 3.12`
-```
-
-### Docker Deployment
-
-For users familiar with containers and looking for a more stable, production-ready deployment method.
-
-Please refer to the official documentation: [Deploy AstrBot with Docker](https://docs.astrbot.app/deploy/astrbot/docker.html#%E4%BD%BF%E7%94%A8-docker-%E9%83%A8%E7%BD%B2-astrbot).
-
-### Desktop Application Deployment
-
-For users who want to use AstrBot on desktop and mainly use ChatUI.
-
-Visit [AstrBot-desktop](https://github.com/AstrBotDevs/AstrBot-desktop) to download and install; this method is designed for desktop usage and is not recommended for server scenarios.
-
-### Launcher Deployment
-
-For desktop users who also want fast deployment and isolated multi-instance usage.
-
-Visit [AstrBot Launcher](https://github.com/Raven95676/astrbot-launcher) to download and install.
-
-**More deployment methods**
-
-If you need panel-based management or deeper customization, see [BT-Panel Deployment](https://docs.astrbot.app/deploy/astrbot/btpanel.html), [1Panel Deployment](https://docs.astrbot.app/deploy/astrbot/1panel.html), [CasaOS Deployment](https://docs.astrbot.app/deploy/astrbot/casaos.html), or [Source Deployment](https://docs.astrbot.app/deploy/astrbot/cli.html).
-
-
-## ❤️ Sponsors
-
-Welcome to sponsor us via [Afdian](https://afdian.com/a/astrbot_team) or [contact us](mailto:community@astrbot.app).
-
-<p align="center">
-  <a target="_blank" href="https://astrbot.app/#/sponsors">
-    <img alt="sponsors" src="https://sponsors.astrbot.app/?v=1">
-  </a>
-</p>
-
-
-## Supported Messaging Platforms
-
-Connect AstrBot to your favorite chat platform.
-
-| Platform | Maintainer |
-|---------|---------------|
-| QQ | Official |
-| OneBot v11 protocol implementation | Official |
-| Personal WeChat | Official |
-| Telegram | Official |
-| Wecom & Wecom AI Bot | Official |
-| WeChat Official Accounts | Official |
-| Feishu (Lark) | Official |
-| DingTalk | Official |
-| Slack | Official |
-| Discord | Official |
-| LINE | Official |
-| Satori | Official |
-| KOOK | Official |
-| Misskey | Official |
-| Mattermost | Official |
-| WhatsApp (Coming Soon) | Official |
-| [Matrix](https://github.com/stevessr/astrbot_plugin_matrix_adapter) | Community |
-| [Rocket.Chat](https://github.com/NET-Homeless/astrbot_plugin_rocket_chat_adapter) | Community |
-| [VoceChat](https://github.com/HikariFroya/astrbot_plugin_vocechat) | Community |
-
-## Supported Model Services
-
-| Service | Type |
-|---------|---------------|
-| OpenAI and Compatible Services | LLM Services |
-| Anthropic | LLM Services |
-| Google Gemini | LLM Services |
-| Moonshot AI | LLM Services |
-| Zhipu AI | LLM Services |
-| DeepSeek | LLM Services |
-| Ollama (Self-hosted) | LLM Services |
-| LM Studio (Self-hosted) | LLM Services |
-| [MiraRouter](https://mirarouter.com/) | LLM Services (API Gateway, supports all models) |
-| [ShengSuanYun](https://www.shengsuanyun.com/?from=CH_T70U2X9L) | LLM Services |
-| [AIHubMix](https://aihubmix.com/?aff=4bfH) | LLM Services (API Gateway, supports all models) |
-| [CompShare](https://www.compshare.cn/?ytag=GPU_YY-gh_astrbot&referral_code=FV7DcGowN4hB5UuXKgpE74) | LLM Services |
-| [302.AI](https://share.302.ai/rr1M3l) | LLM Services |
-| [TokenPony](https://www.tokenpony.cn/3YPyf) | LLM Services |
-| [SiliconFlow](https://docs.siliconflow.cn/cn/usercases/use-siliconcloud-in-astrbot) | LLM Services |
-| [PPIO Cloud](https://ppio.com/user/register?invited_by=AIOONE) | LLM Services |
-| ModelScope | LLM Services |
-| OneAPI | LLM Services |
-| Dify | LLMOps Platforms |
-| Alibaba Cloud Bailian Applications | LLMOps Platforms |
-| Coze | LLMOps Platforms |
-| OpenAI Whisper | Speech-to-Text Services |
-| SenseVoice | Speech-to-Text Services |
-| Xiaomi MiMo Omni | Speech-to-Text Services |
-| [DeepSeek STT](https://api-docs.deepseek.com/zh-cn/guides/asr/) | Speech-to-Text Services |
-| OpenAI TTS | Text-to-Speech Services |
-| [DeepSeek TTS](https://api-docs.deepseek.com/zh-cn/guides/tts/) | Text-to-Speech Services |
-| Gemini TTS | Text-to-Speech Services |
-| GPT-Sovits-Inference | Text-to-Speech Services |
-| GPT-Sovits | Text-to-Speech Services |
-| FishAudio | Text-to-Speech Services |
-| Edge TTS | Text-to-Speech Services |
-| Alibaba Cloud Bailian TTS | Text-to-Speech Services |
-| Azure TTS | Text-to-Speech Services |
-| Minimax TTS | Text-to-Speech Services |
-| Xiaomi MiMo TTS | Text-to-Speech Services |
-| Volcano Engine TTS | Text-to-Speech Services |
-
-## ❤️ Contributing
-
-Issues and Pull Requests are always welcome! Feel free to submit your changes to this project :)
-
-### How to Contribute
-
-You can contribute by reviewing issues or helping with pull request reviews. Any issues or PRs are welcome to encourage community participation. Of course, these are just suggestions—you can contribute in any way you like. For adding new features, please discuss through an Issue first.
-
-### Development Environment
-
-AstrBot uses `uv` for dependency management and `ruff` for code formatting and linting.
+### Option 2: Run from Source (Python 3.12+)
 
 ```bash
-git clone https://github.com/AstrBotDevs/AstrBot
-cd AstrBot
+# 1. Install Python dependencies with uv
+uv sync
+
+# 2. Start backend & WebUI (default http://localhost:6185)
+uv run main.py
+```
+
+For local dashboard development or building (using `pnpm`):
+
+```bash
+cd dashboard
+pnpm install
+pnpm dev      # Dev server: http://localhost:3000
+# pnpm build  # Production build
+```
+
+---
+
+## WeChatPadPro Setup
+
+See [docs/en/platform/start.md](./docs/en/platform/start.md) for detailed documentation.
+
+1. Open the WebUI, go to **Platforms → Create Bot**, and select **WeChatPadPro**.
+2. In **Connection & sessions**, configure:
+   - **WeChatPadPro HTTP**: Gateway HTTP root URL — defaults to `http://127.0.0.1:18062` on host network (omit `/api`).
+   - **WeChatPadPro WebSocket**: Sync WebSocket URL — defaults to `ws://127.0.0.1:18089/ws/sync`.
+   - **Access Token**: Access token for your online WeChat account.
+3. Click **Save changes** to connect, then configure the remaining tabs as needed:
+   - **Groups**: Refresh and select the WeChat groups where the bot may respond.
+   - **Replies**: Choose your group reply policy and private chat mode.
+   - **Model & persona**: Pick the chat model, tune thinking/context overrides, and set a persona or custom prompt.
+   - **Activities**: Toggle check-in points, fortunes, captioned memes, and lateral-thinking puzzles individually.
+4. Click **Save changes** in the top right to apply.
+
+---
+
+## Inherited AstrBot Capabilities
+
+Alongside the WeChatPadPro enhancements, this fork retains AstrBot's core capabilities:
+
+- **Multi-Platform Messaging**: In addition to **WeChatPadPro (Pad-protocol WeChat group & private chat)** added by this fork, supports QQ, OneBot v11, Personal WeChat, WeCom & WeCom AI Bot, WeChat Official Accounts, Feishu (Lark), DingTalk, Telegram, Discord, Slack, LINE, Satori, KOOK, Misskey, and Mattermost.
+- **Broad Model & Service Support**: OpenAI & compatible APIs, Anthropic, Google Gemini, DeepSeek, Zhipu AI, Moonshot AI, local runners (Ollama, LM Studio, llama.cpp), LLMOps platforms (Dify, Alibaba Cloud Bailian, Coze), plus STT and TTS services.
+- **Plugins & Agent Runtime**: Compatible with AstrBot's plugin ecosystem, built-in Agent Harness, Agent Sandbox, and Web ChatUI.
+
+---
+
+## Development & Testing
+
+This project uses `uv` for Python dependency management, `ruff` for formatting/linting, and `pytest` for tests:
+
+```bash
 uv sync --group dev
-pip install pre-commit
-pre-commit install
 uv run ruff format .
 uv run ruff check .
+uv run pytest tests/test_wechatpadpro.py
 ```
 
+---
 
-## 🌍 Community
+## Attribution & License
 
-### QQ Groups
-
-We have 18+ chat groups, please see: [Community](https://docs.astrbot.app/community.html) for details.
-
-### Discord Server
-
-<a href="https://discord.gg/hAVk6tgV36"><img alt="Discord_community" src="https://img.shields.io/badge/Discord-AstrBot-purple?style=for-the-badge&color=76bad9"></a>
-
-## ❤️ Special Thanks
-
-Special thanks to all Contributors and plugin developers for their contributions to AstrBot ❤️
-
-<a href="https://github.com/AstrBotDevs/AstrBot/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=AstrBotDevs/AstrBot&max=500&columns=17" />
-</a>
-
-Open Source Friends ❤️
-
-- [NapNeko/NapCatQQ](https://github.com/NapNeko/NapCatQQ) - The amazing cat framework
-- [Mai-with-u/MaiBot](https://github.com/Mai-with-u/MaiBot) - The powerful "digital life" in your QQ! 
-
-## ⭐ Star History
-
-> [!TIP]
-> If this project has helped you in your life or work, or if you're interested in its future development, please give the project a Star. It's the driving force behind maintaining this open-source project <3
-
-<div align="center">
-
-[![Star History Chart](https://api.star-history.com/svg?repos=astrbotdevs/astrbot&type=Date)](https://star-history.com/#astrbotdevs/astrbot&Date)
-
-</div>
-
-<div align="center">
-
-_Companionship and capability should never be at odds. What we aim to create is a robot that can understand emotions, provide genuine companionship, and reliably accomplish tasks._
-
-_私は、高性能ですから!_
-
-<img src="https://files.astrbot.app/watashiwa-koseino-desukara.gif" width="100"/>
-</div>
+- **Upstream Attribution**: This project is a secondary development based on **[AstrBotDevs/AstrBot](https://github.com/AstrBotDevs/AstrBot)**. Many thanks to the AstrBot team, contributors, and plugin authors. For the upstream edition, official docs, or upstream community channels, please visit [AstrBotDevs/AstrBot](https://github.com/AstrBotDevs/AstrBot) and [astrbot.app](https://astrbot.app/).
+- **License**: Licensed under the **GNU Affero General Public License v3.0 ([AGPL-3.0](./LICENSE))**, consistent with upstream AstrBot.
+- **Usage Notice**: Pad-protocol WeChat integration is intended for learning, research, and compliant self-hosted automation. Please follow WeChat's terms of service and applicable laws, and configure conservative group reply policies to reduce account risk.

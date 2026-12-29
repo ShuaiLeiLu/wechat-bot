@@ -63,8 +63,16 @@
       <v-progress-circular indeterminate color="primary" />
     </div>
 
-    <div v-else class="bot-editor__body">
-      <section class="bot-editor__section">
+    <div v-else class="bot-editor__body" :class="{ 'pad-body': isPad }">
+      <template v-if="isPad">
+        <v-tabs v-model="padTab" class="pad-tabs" density="comfortable" color="primary" show-arrows>
+          <v-tab v-for="tab in ['groups','reply','ai','games','access']" :key="tab" :value="tab">
+            {{ tm(`pad.${tab}`) }}
+          </v-tab>
+        </v-tabs>
+        <WeChatSettings ref="wechatSettings" :draft="draft" :bot-id="originalPlatformId" :tab="padTab" :saving="saving" />
+      </template>
+      <section v-show="!isPad || padTab === 'access'" class="bot-editor__section">
         <div class="bot-editor__section-head">
           <div>
             <h3 class="bot-editor__section-title">
@@ -74,14 +82,6 @@
               {{ tm("workspace.configDescription") }}
             </p>
           </div>
-          <v-btn
-            size="small"
-            prepend-icon="mdi-book-open-variant"
-            variant="text"
-            @click="openTutorial"
-          >
-            {{ tm("dialog.viewTutorial") }}
-          </v-btn>
         </div>
 
         <v-form ref="platformConfigForm" @submit.prevent>
@@ -94,9 +94,9 @@
         </v-form>
       </section>
 
-      <v-divider />
+      <v-divider v-show="!isPad || padTab === 'access'" />
 
-      <section class="bot-editor__section bot-editor__section--routes">
+      <section v-show="!isPad || padTab === 'access'" class="bot-editor__section bot-editor__section--routes">
         <div class="bot-editor__section-head">
           <div>
             <h3 class="bot-editor__section-title">
@@ -403,6 +403,7 @@ import {
   sessionApi,
   fileApi,
 } from "@/api/v1";
+import WeChatSettings from "./WeChatSettings.vue";
 import AstrBotConfig from "@/components/shared/AstrBotConfig.vue";
 import ConfigProfileDrawer from "@/components/config/ConfigProfileDrawer.vue";
 import SessionMappingsDialog from "@/components/config/SessionMappingsDialog.vue";
@@ -410,7 +411,7 @@ import UmoSelector from "@/components/shared/UmoSelector.vue";
 import UmoDisplay from "@/components/shared/UmoDisplay.vue";
 import { ArrowUpRight } from "@lucide/vue";
 import { useModuleI18n } from "@/i18n/composables";
-import { getPlatformIcon, getTutorialLink } from "@/utils/platformUtils";
+import { getPlatformIcon } from "@/utils/platformUtils";
 
 const SYSTEM_DEFAULT_CONFIG = "__astrbot_system_default__";
 
@@ -456,6 +457,9 @@ function openConfigDrawer(configId) {
 }
 
 const draft = ref({});
+const isPad = computed(() => draft.value.type === "wechatpadpro");
+const padTab = ref("groups");
+const wechatSettings = ref(null);
 const platformConfigForm = ref(null);
 const originalPlatformId = ref("");
 const initialConfigSnapshot = ref("");
@@ -541,6 +545,8 @@ const canSave = computed(
     isModified.value &&
     !loading.value &&
     !saving.value &&
+    !(isPad.value && draft.value.pad_private === "selected" && !draft.value.pad_friends?.length) &&
+    !wechatSettings.value?.invalid &&
     !hasInvalidAdvancedRoute.value,
 );
 
@@ -1035,10 +1041,6 @@ async function save() {
   }
 }
 
-function openTutorial() {
-  window.open(getTutorialLink(draft.value.type), "_blank");
-}
-
 function showSuccess(message) {
   emit("show-toast", { message, type: "success" });
 }
@@ -1051,6 +1053,16 @@ function showError(error) {
 </script>
 
 <style scoped>
+.pad-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: rgb(var(--v-theme-surface));
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), .1);
+}
+.pad-tabs :deep(.v-tab) { font-weight: 600; text-transform: none; letter-spacing: 0; }
+.pad-body { container-type: inline-size; }
+
 .bot-editor {
   display: flex;
   flex: 1;

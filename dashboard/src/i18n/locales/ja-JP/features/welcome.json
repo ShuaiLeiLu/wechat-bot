@@ -6,9 +6,6 @@
     "newYear": "あけましておめでとうございます！"
   },
   "subtitle": "AstrBot へようこそ。今日の稼働状況を確認し、設定を進めましょう。",
-  "announcement": {
-    "title": "お知らせ"
-  },
   "onboard": {
     "title": "クイックガイド",
     "subtitle": "基本設定を完了して AstrBot を使い始めましょう。",
@@ -41,15 +38,6 @@
     "step3HelpItem3": "権限と機能をさらに細かく設定するには、「設定ファイル -> AI -> 機能 -> コンピューター操作機能」で設定してください。",
     "progress": "{count} / 3 完了",
     "learnMore": "権限について"
-  },
-  "resources": {
-    "title": "関連リソース",
-    "githubDesc": "AstrBot に Star を付けてください！",
-    "docsTitle": "ドキュメント",
-    "docsDesc": "AstrBot の公式ドキュメントをご覧ください。",
-    "afdianTitle": "Afdian",
-    "afdianDesc": "Afdian で AstrBot チームを支援できます。",
-    "subtitle": "ドキュメント、コミュニティ、関連リソースをご活用ください。"
   },
   "metrics": {
     "title": "今日の稼働状況",

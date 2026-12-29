@@ -436,6 +436,9 @@ export const configRouteApi = {
 };
 
 export const botApi = {
+  wechatSettings(botId: string, force = false) {
+    return typed<OpenConfig>(openApiV1.getWechatPadSettings({query: {bot_id: botId, force}}));
+  },
   types() {
     return typed<{ bot_types: OpenConfig[] }>(openApiV1.listBotTypes());
   },

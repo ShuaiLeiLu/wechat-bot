@@ -375,7 +375,7 @@
     },
     "agent_computer_use": {
       "description": "コンピューター操作機能",
-      "hint": "AstrBot がローカル環境または隔離されたサンドボックス環境へアクセスし、より複雑なタスクを実行できるようにします。詳細：[Agent サンドボックス環境](https://docs.astrbot.app/en/use/astrbot-agent-sandbox.html)。",
+      "hint": "AstrBot がローカル環境または隔離されたサンドボックス環境へアクセスし、より複雑なタスクを実行できるようにします。詳細：Agent サンドボックス環境。",
       "provider_settings": {
         "computer_use_runtime": {
           "description": "実行環境",
@@ -547,7 +547,7 @@
     },
     "proactive_capability": {
       "description": "プロアクティブ機能",
-      "hint": "AstrBot が指定時刻にタスクを自動実行し、結果を届けられるようにします。詳細：[プロアクティブエージェント](https://docs.astrbot.app/en/use/proactive-agent.html)。",
+      "hint": "AstrBot が指定時刻にタスクを自動実行し、結果を届けられるようにします。詳細：プロアクティブエージェント。",
       "provider_settings": {
         "proactive_capability": {
           "add_cron_tools": {
@@ -558,7 +558,7 @@
       }
     },
     "truncate_and_compress": {
-      "hint": "AstrBot が作業メモリを管理する方法を設定します。詳細：[コンテキスト管理方式](https://docs.astrbot.app/en/use/context-compress.html)。",
+      "hint": "AstrBot が作業メモリを管理する方法を設定します。詳細：コンテキスト管理方式。",
       "description": "コンテキスト管理方式",
       "agent": {
         "config": {
@@ -1055,6 +1055,19 @@
       "only_use_webhook_url_to_send": {
         "description": "Webhook のみでメッセージを送信",
         "hint": "任意項目です。有効にすると、WeCom AI Bot のすべての返信をメッセージプッシュ Webhook 経由で送信します。メッセージプッシュ Webhook は画像やファイルなど、より多くのメッセージ形式に対応しています。タイプライター効果が不要な場合は、このオプションを強く推奨します。"
+      },
+      "pad_url": {
+        "description": "WeChatPadPro HTTP"
+      },
+      "pad_ws": {
+        "description": "WeChatPadPro WebSocket"
+      },
+      "pad_token": {
+        "description": "Access Token"
+      },
+      "pad_groups": {
+        "description": "許可するグループ",
+        "hint": "@chatroom で終わる ID を入力します。空の場合は返信しません。"
       },
       "weixin_oc_base_url": {
         "description": "Base URL アドレス",

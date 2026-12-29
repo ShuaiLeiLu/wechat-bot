@@ -42,8 +42,6 @@
                   class="provider-config-subtitle"
                   :title="selectedProviderSource.api_base"
                   :api-base="selectedProviderSource.api_base"
-                  :sponsor="selectedSponsor"
-                  :tm="tm"
                 />
               </div>
             </div>
@@ -244,7 +242,6 @@ function showMessage(message, color = 'success') {
 
 const {
   selectedProviderSource,
-  selectedSponsor,
   availableModels,
   loadingModels,
   savingSource,
