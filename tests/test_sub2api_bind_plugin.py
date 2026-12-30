@@ -119,6 +119,7 @@ async def test_private_bind_summary_and_redeem_formatting(monkeypatch):
         get_summary=AsyncMock(
             return_value={
                 "bound": True,
+                "email": "alice@example.com",
                 "email_masked": "al***e@example.com",
                 "status": "active",
                 "balance": 12.5,
@@ -161,6 +162,7 @@ async def test_private_bind_summary_and_redeem_formatting(monkeypatch):
 
     ev_summary = FakeEvent("/余额", private=True)
     await plugin.handle_command(ev_summary)
+    assert "alice@example.com" in ev_summary.sent[0]
     assert "$12.50" in ev_summary.sent[0]
     assert "Pro（剩余 14 天）" in ev_summary.sent[0]
     assert "12.5K tokens" in ev_summary.sent[0]

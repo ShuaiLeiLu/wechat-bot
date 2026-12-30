@@ -36,7 +36,7 @@ def _format_window(label: str, win: dict | None) -> str | None:
 def _format_summary(summary: dict) -> str:
     lines = [
         "【Sub2API 账户概览】",
-        f"账号：{summary.get('email_masked') or summary.get('email') or '-'}",
+        f"账号：{summary.get('email') or summary.get('email_masked') or '-'}",
         f"状态：{'正常' if summary.get('status') == 'active' else (summary.get('status') or '-')}",
         f"账户余额：{_fmt_usd(summary.get('balance'))}",
     ]
