@@ -420,9 +420,7 @@ async def test_collect_transfer_and_open_red_packet_parsing():
     pad._self_id = "wxid_bot"
 
     encoded = base64.b64encode(
-        json.dumps(
-            {"retcode": "0", "fee": "1580", "transaction_id": "tx_abc"}
-        ).encode()
+        json.dumps({"retcode": "0", "fee": "1580", "transaction_id": "tx_abc"}).encode()
     ).decode()
     pad._request = AsyncMock(
         return_value={"BaseResponse": {"ret": 0}, "retText": {"buffer": encoded}}
@@ -467,3 +465,44 @@ async def test_collect_transfer_and_open_red_packet_parsing():
     )
     with pytest.raises(RuntimeError, match="已领完"):
         await pad.open_red_packet("ctx_rp2")
+
+
+@pytest.mark.asyncio
+async def test_upload_image_uses_extended_timeout_and_skips_blank_trailing_text():
+    from contextlib import asynccontextmanager
+
+    import aiohttp
+
+    from astrbot.api.message_components import Image, Plain
+
+    pad = WeChatPadPro(
+        {"id": "pad", "pad_url": "http://pad.local", "pad_groups": ["123@chatroom"]},
+        {},
+        asyncio.Queue(),
+    )
+    calls = []
+
+    class FakeClient:
+        @asynccontextmanager
+        async def request(self, method, url, **kwargs):
+            calls.append((method, url, kwargs))
+
+            class FakeResp:
+                def raise_for_status(self):
+                    pass
+
+                async def json(self, content_type=None):
+                    return {"Success": True, "Code": 0, "Data": {}}
+
+            yield FakeResp()
+
+    pad._client = FakeClient()
+    chain = MessageChain(chain=[Image.fromBase64("AAAA"), Plain(" ")])
+    await pad.send_group("123@chatroom", chain)
+
+    assert len(calls) == 1
+    method, url, kwargs = calls[0]
+    assert method == "POST"
+    assert url == "http://pad.local/api/Msg/UploadImg"
+    assert kwargs["json"] == {"Base64": "AAAA", "ToWxid": "123@chatroom"}
+    assert kwargs["timeout"] == aiohttp.ClientTimeout(total=90)

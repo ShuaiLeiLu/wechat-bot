@@ -248,14 +248,22 @@ class WeChatPadPro(Platform):
             and group in groups
         )
 
-    async def _request(self, path: str, payload: dict | None = None) -> dict:
+    async def _request(
+        self,
+        path: str,
+        payload: dict | None = None,
+        *,
+        timeout: float | None = None,
+    ) -> dict:
         if not self._client:
             raise RuntimeError("WeChatPadPro is offline")
+        kwargs: dict = {"json": payload, "allow_redirects": False}
+        if timeout is not None:
+            kwargs["timeout"] = aiohttp.ClientTimeout(total=timeout)
         async with self._client.request(
             "GET" if payload is None else "POST",
             self.config["pad_url"].rstrip("/") + "/api/" + path,
-            json=payload,
-            allow_redirects=False,
+            **kwargs,
         ) as response:
             response.raise_for_status()
             result = await response.json(content_type=None)
@@ -515,18 +523,19 @@ class WeChatPadPro(Platform):
             text, mentions = [], []
 
             async def flush():
-                if text:
+                content = "".join(text)
+                if content.strip() or mentions:
                     await self._request(
                         "Msg/SendTxt",
                         {
                             "Type": 1,
-                            "Content": "".join(text),
+                            "Content": content,
                             "ToWxid": target,
                             "At": ",".join(mentions),
                         },
                     )
-                    text.clear()
-                    mentions.clear()
+                text.clear()
+                mentions.clear()
 
             for item in message.chain:
                 if isinstance(item, Plain):
@@ -539,6 +548,7 @@ class WeChatPadPro(Platform):
                     await self._request(
                         "Msg/UploadImg",
                         {"Base64": await item.convert_to_base64(), "ToWxid": target},
+                        timeout=90,
                     )
             await flush()
 
