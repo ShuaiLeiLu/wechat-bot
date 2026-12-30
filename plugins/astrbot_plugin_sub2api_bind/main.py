@@ -128,7 +128,7 @@ class Main(star.Star):
         ).rstrip("/")
 
     @filter.regex(
-        r"^/?(?:绑定|绑定账号|解绑|解绑账号|账户|我的账户|余额|查余额|我的Key|我的key|密钥|兑换|账户帮助|sub2api)(?:\s|$)"
+        r"^/?(?:(?:绑定|绑定账号|绑定账户|解绑|解绑账号|解绑账户|账号|我的账号|查账号|查询账号|查询账户|查询余额|账户|我的账户|余额|查余额|我的Key|我的key|密钥|兑换|账号帮助|账户帮助|sub2api)(?:\s|$)|查询\s*$)"
     )
     async def handle_command(self, event: AstrMessageEvent):
         """Handle Sub2API account binding and query commands without forwarding to LLM."""
@@ -138,7 +138,7 @@ class Main(star.Star):
         cmd = parts[0].lower()
         arg = parts[1].strip() if len(parts) > 1 else ""
 
-        if cmd in ("账户帮助", "sub2api"):
+        if cmd in ("账号帮助", "账户帮助", "sub2api"):
             await event.send(MessageChain().message(self._help_text()))
             return
 
@@ -146,7 +146,7 @@ class Main(star.Star):
             if cmd == "兑换":
                 msg = "⚠️ 为保护您的卡密安全，请立刻撤回刚才的消息，并私聊我发送 /兑换 卡密。"
             else:
-                msg = "为保护您的账户隐私，请私聊我发送该指令（发送 /账户帮助 查看用法）。"
+                msg = "为保护您的账户隐私，请私聊我发送该指令（发送 /账号帮助 查看用法）。"
             await event.send(MessageChain().message(msg))
             return
 
@@ -155,11 +155,23 @@ class Main(star.Star):
         client = self._client()
 
         try:
-            if cmd in ("绑定", "绑定账号"):
+            if cmd in ("绑定", "绑定账号", "绑定账户"):
                 reply = await self._cmd_bind(client, wxid, sender_name)
-            elif cmd in ("解绑", "解绑账号"):
+            elif cmd in ("解绑", "解绑账号", "解绑账户"):
                 reply = await self._cmd_unbind(client, wxid)
-            elif cmd in ("账户", "我的账户", "余额", "查余额"):
+            elif cmd in (
+                "账号",
+                "我的账号",
+                "查账号",
+                "查询",
+                "查询账号",
+                "查询账户",
+                "查询余额",
+                "账户",
+                "我的账户",
+                "余额",
+                "查余额",
+            ):
                 reply = await self._cmd_summary(client, wxid)
             elif cmd in ("我的key", "密钥"):
                 reply = await self._cmd_keys(client, wxid)
@@ -185,7 +197,7 @@ class Main(star.Star):
         lines = [
             "【Sub2API 账户助手（仅限私聊）】",
             "/绑定  获取专属链接与 8 位绑定码，在网页登录确认即可绑定",
-            "/账户 或 /余额  查看余额、活跃订阅、今日与累计用量",
+            "/账号 或 /查询 或 /余额  查看余额、活跃订阅、今日与累计用量",
             "/我的Key  查看已创建的 API Key（脱敏显示）",
         ]
         if self.config.get("enable_redeem", True):

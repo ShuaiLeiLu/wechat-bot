@@ -160,13 +160,14 @@ async def test_private_bind_summary_and_redeem_formatting(monkeypatch):
     assert "https://zhisuanapi.cn/bind-wechat?code=ABCD2345" in ev_bind.sent[0]
     assert "ABCD2345" in ev_bind.sent[0]
 
-    ev_summary = FakeEvent("/余额", private=True)
-    await plugin.handle_command(ev_summary)
-    assert "alice@example.com" in ev_summary.sent[0]
-    assert "$12.50" in ev_summary.sent[0]
-    assert "Pro（剩余 14 天）" in ev_summary.sent[0]
-    assert "12.5K tokens" in ev_summary.sent[0]
-    assert "2.50M tokens" in ev_summary.sent[0]
+    for cmd_text in ("/余额", "/账号", "/查询", "账号", "查询"):
+        ev_summary = FakeEvent(cmd_text, private=True)
+        await plugin.handle_command(ev_summary)
+        assert "alice@example.com" in ev_summary.sent[0]
+        assert "$12.50" in ev_summary.sent[0]
+        assert "Pro（剩余 14 天）" in ev_summary.sent[0]
+        assert "12.5K tokens" in ev_summary.sent[0]
+        assert "2.50M tokens" in ev_summary.sent[0]
 
     ev_redeem = FakeEvent("/兑换 CARD-123", private=True)
     await plugin.handle_command(ev_redeem)
