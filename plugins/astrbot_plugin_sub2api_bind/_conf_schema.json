@@ -1,0 +1,32 @@
+{
+  "sub2api_api_url": {
+    "description": "Sub2API 内网接口地址",
+    "type": "string",
+    "hint": "与 Sub2API 同处 Docker 网络时填写 http://sub2api:8080；跨机可填写公网或内网地址，末尾无需加 /api/v1。",
+    "default": "http://sub2api:8080"
+  },
+  "sub2api_public_url": {
+    "description": "Sub2API 公网访问地址",
+    "type": "string",
+    "hint": "用户点击确认绑定链接时使用的对外域名，例如 https://zhisuanapi.cn。",
+    "default": "https://zhisuanapi.cn"
+  },
+  "admin_api_key": {
+    "description": "Sub2API Admin API Key",
+    "type": "string",
+    "hint": "填写 Sub2API 管理员 API Key（用于请求头 x-api-key，仅在后端通信使用，不会展示给用户）。",
+    "default": ""
+  },
+  "enable_redeem": {
+    "description": "允许私聊兑换卡密",
+    "type": "bool",
+    "hint": "开启后，已绑定用户可在微信私聊发送 /兑换 <卡密> 直接充值到账户。",
+    "default": true
+  },
+  "timeout_seconds": {
+    "description": "请求超时时间（秒）",
+    "type": "int",
+    "hint": "调用 Sub2API 接口的 HTTP 超时时间，默认 15 秒。",
+    "default": 15
+  }
+}

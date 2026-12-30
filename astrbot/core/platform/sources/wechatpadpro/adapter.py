@@ -26,6 +26,33 @@ from astrbot.core.platform.platform import PlatformStatus
 from .policy import ACTIVITIES, PadSettings
 
 
+def _is_confirmed_text_receipt(result: dict) -> bool:
+    """Accept WeChatPadPro TEXT_DELIVERY_UNCERTAIN when WeChat confirmed delivery.
+
+    WeChat echoes only the lower 32 bits of ClientMsgid while WeChatPadPro sends
+    a 64-bit microsecond ID, producing Code=-8 even though BaseResponse.ret==0,
+    List[0].Ret==0, and List[0].NewMsgId>0.
+    """
+    if result.get("CodeValue") != "TEXT_DELIVERY_UNCERTAIN":
+        return False
+    data = result.get("Data")
+    if not isinstance(data, dict):
+        return False
+    base = data.get("BaseResponse")
+    items = data.get("List")
+    if (
+        not isinstance(base, dict)
+        or base.get("ret") != 0
+        or not isinstance(items, list)
+        or len(items) != 1
+        or not isinstance(items[0], dict)
+    ):
+        return False
+    item = items[0]
+    new_msg_id = item.get("NewMsgId")
+    return item.get("Ret") == 0 and isinstance(new_msg_id, int) and new_msg_id > 0
+
+
 class PadEvent(AstrMessageEvent):
     def __init__(self, message: AstrBotMessage, platform: "WeChatPadPro"):
         super().__init__(
@@ -110,6 +137,13 @@ class WeChatPadPro(Platform):
             response.raise_for_status()
             result = await response.json(content_type=None)
             if result.get("Success") is not True or result.get("Code") != 0:
+                if path == "Msg/SendTxt" and _is_confirmed_text_receipt(result):
+                    logger.debug(
+                        "WeChatPadPro %s returned Code=%s with confirmed NewMsgId; treating as delivered",
+                        path,
+                        result.get("Code"),
+                    )
+                    return result.get("Data") or {}
                 raise RuntimeError(f"WeChatPadPro {path} failed ({result.get('Code')})")
             return result.get("Data") or {}
 

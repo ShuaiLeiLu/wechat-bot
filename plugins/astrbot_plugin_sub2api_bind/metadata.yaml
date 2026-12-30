@@ -1,0 +1,13 @@
+name: astrbot_plugin_sub2api_bind
+desc: 微信私聊绑定 Sub2API（智算）账户，支持查询余额、活跃订阅、今日与累计用量、API Key 及卡密兑换。
+help: |
+  Sub2API 账户绑定插件（仅限微信私聊）
+  - /绑定 — 获取一次性绑定码与网页确认链接
+  - /账户 或 /余额 — 查看余额、活跃订阅与用量统计
+  - /我的Key — 查看已创建的 API Key（脱敏显示）
+  - /兑换 <卡密> — 兑换卡密到已绑定账户
+  - /解绑 — 解除当前微信与 Sub2API 的绑定
+  - /账户帮助 — 查看全部指令说明
+version: 1.0.0
+author: ShuaiLeiLu
+repo: https://github.com/ShuaiLeiLu/wechat-bot

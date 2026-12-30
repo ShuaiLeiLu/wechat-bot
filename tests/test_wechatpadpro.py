@@ -253,3 +253,37 @@ def test_model_tuning_is_keyed_by_explicit_provider_and_validates_window():
     for invalid in [0, -1, 1.5, True, 1048577]:
         with pytest.raises(ValidationError):
             PadSettings.from_bot({"pad_tuning": {key: {"context": invalid}}})
+
+
+def test_confirmed_text_delivery_uncertain_receipt_accepted():
+    from astrbot.core.platform.sources.wechatpadpro.adapter import (
+        _is_confirmed_text_receipt,
+    )
+
+    confirmed = {
+        "Code": -8,
+        "Success": False,
+        "CodeValue": "TEXT_DELIVERY_UNCERTAIN",
+        "Data": {
+            "BaseResponse": {"ret": 0},
+            "Count": 1,
+            "List": [
+                {"Ret": 0, "ClientMsgid": 2597707966, "NewMsgId": 1999844435075319857}
+            ],
+        },
+    }
+    assert _is_confirmed_text_receipt(confirmed) is True
+    assert _is_confirmed_text_receipt({"Code": -8, "CodeValue": "OTHER"}) is False
+    assert (
+        _is_confirmed_text_receipt(
+            {
+                "Code": -8,
+                "CodeValue": "TEXT_DELIVERY_UNCERTAIN",
+                "Data": {
+                    "BaseResponse": {"ret": 0},
+                    "List": [{"Ret": 0, "NewMsgId": 0}],
+                },
+            }
+        )
+        is False
+    )
