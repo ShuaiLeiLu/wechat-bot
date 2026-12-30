@@ -112,6 +112,30 @@ class Sub2APIBindClient:
             {"code": code},
         )
 
+    async def recharge(
+        self,
+        wxid: str,
+        *,
+        idempotency_key: str,
+        source_type: str,
+        amount_fen: int,
+        rate_usd_per_cny: float,
+        external_ref: str = "",
+        notes: str = "",
+    ) -> dict[str, Any]:
+        return await self._request(
+            "POST",
+            f"/bindings/{quote(wxid, safe='')}/recharge",
+            {
+                "idempotency_key": idempotency_key,
+                "source_type": source_type,
+                "amount_fen": int(amount_fen),
+                "rate_usd_per_cny": float(rate_usd_per_cny),
+                "external_ref": external_ref,
+                "notes": notes,
+            },
+        )
+
     async def unbind(self, wxid: str) -> bool:
         data = await self._request("DELETE", f"/bindings/{quote(wxid, safe='')}")
         return bool(data.get("unbound"))

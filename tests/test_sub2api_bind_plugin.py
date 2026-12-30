@@ -42,15 +42,28 @@ def _load_plugin_module():
 
 
 class FakeEvent:
-    def __init__(self, text: str, *, private: bool, sender: str = "wxid_alice"):
+    def __init__(
+        self,
+        text: str,
+        *,
+        private: bool,
+        sender: str = "wxid_alice",
+        extras: dict | None = None,
+        platform=None,
+    ):
         self._text = text
         self._private = private
         self._sender = sender
+        self._extras = dict(extras or {})
+        self.platform = platform
         self.stopped = False
         self.sent: list[str] = []
 
     def stop_event(self):
         self.stopped = True
+
+    def get_extra(self, key: str, default=None):
+        return self._extras.get(key, default)
 
     def get_message_str(self) -> str:
         return self._text
@@ -173,3 +186,181 @@ async def test_private_bind_summary_and_redeem_formatting(monkeypatch):
     await plugin.handle_command(ev_redeem)
     assert "$20.00" in ev_redeem.sent[0]
     assert "$32.50" in ev_redeem.sent[0]
+
+
+@pytest.mark.asyncio
+async def test_payment_unbound_or_inactive_refuses_without_collecting(monkeypatch):
+    mod = _load_plugin_module()
+    client_mod = sys.modules["astrbot_plugin_sub2api_bind_testpkg.client"]
+    plugin = mod.Main(
+        SimpleNamespace(),
+        {
+            "sub2api_api_url": "http://sub2api:8080",
+            "sub2api_public_url": "https://zhisuanapi.cn",
+            "admin_api_key": "adm_test",
+            "enable_wechat_recharge": True,
+            "recharge_usd_per_cny": 1.0,
+        },
+    )
+    platform = SimpleNamespace(
+        collect_transfer=AsyncMock(),
+        open_red_packet=AsyncMock(),
+    )
+    payment = {
+        "source_type": "transfer",
+        "context_id": "ctx_unbound",
+        "message_id": "ctx_unbound",
+        "feedesc": "￥10.00",
+    }
+
+    # Case 1: 404 WECHAT_NOT_BOUND
+    fake_client = SimpleNamespace(
+        get_summary=AsyncMock(
+            side_effect=client_mod.Sub2APIError(404, "not bound", "WECHAT_NOT_BOUND")
+        ),
+        recharge=AsyncMock(),
+    )
+    monkeypatch.setattr(plugin, "_client", lambda: fake_client)
+
+    ev = FakeEvent(
+        "", private=True, extras={"wechat_payment": payment}, platform=platform
+    )
+    await plugin.handle_payment(ev)
+    assert ev.stopped is True
+    assert platform.collect_transfer.await_count == 0
+    assert fake_client.recharge.await_count == 0
+    assert "/绑定" in ev.sent[0]
+    assert "未领取" in ev.sent[0]
+
+    # Case 2: bound but disabled account
+    fake_client.get_summary = AsyncMock(
+        return_value={"bound": True, "status": "disabled", "email": "alice@example.com"}
+    )
+    ev2 = FakeEvent(
+        "",
+        private=True,
+        extras={
+            "wechat_payment": {
+                "source_type": "red_packet",
+                "context_id": "ctx_rp",
+                "message_id": "ctx_rp",
+            }
+        },
+        platform=platform,
+    )
+    await plugin.handle_payment(ev2)
+    assert ev2.stopped is True
+    assert platform.open_red_packet.await_count == 0
+    assert "未领取" in ev2.sent[0]
+
+
+@pytest.mark.asyncio
+async def test_private_transfer_and_red_packet_recharge_happy_path_and_retry(
+    monkeypatch,
+):
+    mod = _load_plugin_module()
+    client_mod = sys.modules["astrbot_plugin_sub2api_bind_testpkg.client"]
+    plugin = mod.Main(
+        SimpleNamespace(),
+        {
+            "sub2api_api_url": "http://sub2api:8080",
+            "sub2api_public_url": "https://zhisuanapi.cn",
+            "admin_api_key": "adm_test",
+            "enable_wechat_recharge": True,
+            "recharge_usd_per_cny": 1.0,
+        },
+    )
+
+    # Normal text message must NOT be stopped by handle_payment
+    ev_normal = FakeEvent("你好", private=True)
+    await plugin.handle_payment(ev_normal)
+    assert ev_normal.stopped is False
+    assert ev_normal.sent == []
+
+    # Transfer: transient timeout on first recharge attempt retries and succeeds
+    platform = SimpleNamespace(
+        collect_transfer=AsyncMock(
+            return_value={"amount_fen": 1250, "external_ref": "tx_9001"}
+        ),
+        open_red_packet=AsyncMock(
+            return_value={"amount_fen": 500, "external_ref": "recv_88"}
+        ),
+    )
+    fake_client = SimpleNamespace(
+        get_summary=AsyncMock(
+            return_value={
+                "bound": True,
+                "status": "active",
+                "email": "alice@example.com",
+            }
+        ),
+        recharge=AsyncMock(
+            side_effect=[
+                client_mod.Sub2APIError(504, "timeout", "TIMEOUT"),
+                {
+                    "email": "alice@example.com",
+                    "credited_usd": 12.5,
+                    "new_balance": 22.5,
+                    "duplicate": False,
+                },
+            ]
+        ),
+    )
+    monkeypatch.setattr(plugin, "_client", lambda: fake_client)
+
+    ev_tf = FakeEvent(
+        "",
+        private=True,
+        extras={
+            "wechat_payment": {
+                "source_type": "transfer",
+                "context_id": "ctx_1",
+                "message_id": "ctx_1",
+                "feedesc": "￥12.50",
+            }
+        },
+        platform=platform,
+    )
+    await plugin.handle_payment(ev_tf)
+    assert ev_tf.stopped is True
+    assert platform.collect_transfer.await_count == 1
+    assert fake_client.recharge.await_count == 2
+    assert fake_client.recharge.await_args.kwargs["idempotency_key"] == (
+        "wechat:transfer:tx_9001"
+    )
+    assert "alice@example.com" in ev_tf.sent[0]
+    assert "¥12.50" in ev_tf.sent[0]
+    assert "+$12.50" in ev_tf.sent[0]
+    assert "$22.50" in ev_tf.sent[0]
+
+    # Red packet with custom rate
+    plugin.config["recharge_usd_per_cny"] = 0.5
+    fake_client.recharge = AsyncMock(
+        return_value={
+            "email": "alice@example.com",
+            "credited_usd": 2.5,
+            "new_balance": 25.0,
+            "duplicate": False,
+        }
+    )
+    ev_rp = FakeEvent(
+        "",
+        private=True,
+        extras={
+            "wechat_payment": {
+                "source_type": "red_packet",
+                "context_id": "ctx_rp",
+                "message_id": "ctx_rp",
+            }
+        },
+        platform=platform,
+    )
+    await plugin.handle_payment(ev_rp)
+    assert ev_rp.stopped is True
+    assert platform.open_red_packet.await_count == 1
+    assert fake_client.recharge.await_args.kwargs["idempotency_key"] == (
+        "wechat:red_packet:recv_88"
+    )
+    assert fake_client.recharge.await_args.kwargs["rate_usd_per_cny"] == 0.5
+    assert "¥5.00" in ev_rp.sent[0]
+    assert "+$2.50" in ev_rp.sent[0]

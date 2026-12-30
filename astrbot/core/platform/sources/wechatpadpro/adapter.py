@@ -1,10 +1,12 @@
 """Native messaging for the WeChatPadPro message.v2 feed."""
 
 import asyncio
+import base64
 import json
 import re
 import time
 from collections import OrderedDict
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 import aiohttp
 
@@ -51,6 +53,127 @@ def _is_confirmed_text_receipt(result: dict) -> bool:
     item = items[0]
     new_msg_id = item.get("NewMsgId")
     return item.get("Ret") == 0 and isinstance(new_msg_id, int) and new_msg_id > 0
+
+
+_CNY_AMOUNT_RE = re.compile(r"(?:[¥￥]\s*)?(\d+(?:\.\d{1,2})?)\s*元?")
+
+
+def _parse_cny_fen(text: str) -> int:
+    """Parse a CNY yuan amount string such as '￥12.34' into positive fen."""
+    if not isinstance(text, str):
+        return 0
+    match = _CNY_AMOUNT_RE.search(text.strip())
+    if not match:
+        return 0
+    try:
+        yuan = Decimal(match.group(1))
+    except InvalidOperation:
+        return 0
+    if yuan <= 0:
+        return 0
+    return int((yuan * 100).to_integral_value(rounding=ROUND_HALF_UP))
+
+
+def _decode_tenpay_buffer(value: object) -> dict:
+    """Decode a WeChat TenPay JSON or base64-encoded JSON buffer."""
+    if isinstance(value, dict):
+        return value
+    if not isinstance(value, str):
+        return {}
+    raw = value.strip()
+    if not raw:
+        return {}
+    for candidate in (raw,):
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                return parsed
+        except (json.JSONDecodeError, TypeError):
+            pass
+    try:
+        decoded = base64.b64decode(raw).decode("utf-8", errors="strict")
+        parsed = json.loads(decoded)
+        if isinstance(parsed, dict):
+            return parsed
+    except (ValueError, UnicodeDecodeError, json.JSONDecodeError, TypeError):
+        pass
+    return {}
+
+
+def _extract_private_payment(row: dict, mid: str) -> dict | None:
+    """Extract an incoming private transfer or red-packet payload from message.v2."""
+    if (
+        row.get("type") != 49
+        or row.get("kind") != "app"
+        or row.get("is_group") is not False
+    ):
+        return None
+    app = row.get("app")
+    if not isinstance(app, dict):
+        return None
+    category = app.get("category")
+    xml_fields = row.get("xml_fields")
+    if not isinstance(xml_fields, dict):
+        xml_fields = {}
+
+    if category == "payment_notice":
+        transfer = app.get("transfer")
+        if not isinstance(transfer, dict) or transfer.get("collect_ready") is not True:
+            return None
+        ctx = transfer.get("collect_context")
+        context_id = (
+            str(ctx.get("context_id") or "").strip() if isinstance(ctx, dict) else ""
+        )
+        if not context_id:
+            return None
+        paysubtype = str(xml_fields.get("paysubtype") or "").strip()
+        if paysubtype and paysubtype != "1":
+            return None
+        desc = str(app.get("description") or "").strip()
+        if desc.startswith(("已收", "已退")):
+            return None
+        feedesc = str(xml_fields.get("feedesc") or desc).strip()
+        return {
+            "source_type": "transfer",
+            "context_id": context_id,
+            "message_id": mid,
+            "feedesc": feedesc,
+            "transfer_id": str(xml_fields.get("transferid") or "").strip(),
+            "transaction_id": str(
+                xml_fields.get("transcationid") or xml_fields.get("transactionid") or ""
+            ).strip(),
+            "memo": str(xml_fields.get("pay_memo") or "").strip(),
+            "description": desc,
+        }
+
+    if category == "red_packet_notice":
+        red_packet = app.get("red_packet")
+        if (
+            not isinstance(red_packet, dict)
+            or red_packet.get("receive_ready") is not True
+        ):
+            return None
+        ctx = red_packet.get("receive_context")
+        context_id = (
+            str(ctx.get("context_id") or "").strip() if isinstance(ctx, dict) else ""
+        )
+        if not context_id:
+            return None
+        return {
+            "source_type": "red_packet",
+            "context_id": context_id,
+            "message_id": mid,
+            "send_id": str(
+                red_packet.get("sendid") or red_packet.get("send_id") or ""
+            ).strip(),
+            "pay_msg_id": str(
+                red_packet.get("paymsgid") or red_packet.get("pay_msg_id") or ""
+            ).strip(),
+            "title": str(app.get("title") or "").strip(),
+            "description": str(app.get("description") or "").strip(),
+        }
+
+    return None
 
 
 class PadEvent(AstrMessageEvent):
@@ -267,6 +390,126 @@ class WeChatPadPro(Platform):
             raise ValueError("Private chat is not enabled")
         await self._send(user, message)
 
+    async def collect_transfer(
+        self, context_id: str, fallback_feedesc: str = ""
+    ) -> dict:
+        """Accept an incoming private WeChat transfer via WeChatPadPro.
+
+        Args:
+            context_id: Realtime transfer context ID from message.v2.
+            fallback_feedesc: Optional fee text from the transfer XML used only
+                after TenPay confirms receipt without echoing ``fee``.
+
+        Returns:
+            Dict with ``amount_fen`` (int > 0), ``external_ref`` (str), and ``raw``.
+
+        Raises:
+            RuntimeError: If WeChat rejects the collection or amount cannot be verified.
+        """
+        data = await self._request("TenPay/Collectmoney", {"contextId": context_id})
+        if not isinstance(data, dict):
+            raise RuntimeError("Invalid TenPay/Collectmoney response")
+        base = data.get("BaseResponse")
+        if isinstance(base, dict) and base.get("ret") not in (None, 0):
+            raise RuntimeError(
+                f"Transfer collect rejected (BaseResponse.ret={base.get('ret')})"
+            )
+        cgi_ret = data.get("cgiRet")
+        if cgi_ret not in (None, 0):
+            raise RuntimeError(f"Transfer collect rejected (cgiRet={cgi_ret})")
+
+        inner: dict = {}
+        for key in ("retText", "RetText", "reqText", "ReqText"):
+            container = data.get(key)
+            if isinstance(container, dict):
+                decoded = _decode_tenpay_buffer(
+                    container.get("buffer") or container.get("Buffer")
+                )
+                if decoded:
+                    inner = decoded
+                    break
+        if not inner:
+            inner = data
+
+        retcode = inner.get("retcode")
+        if retcode not in (None, 0, "0", ""):
+            retmsg = str(inner.get("retmsg") or retcode)
+            raise RuntimeError(f"Transfer collect rejected: {retmsg}")
+
+        amount_fen = 0
+        for field in ("fee", "total_fee", "amount"):
+            raw_val = inner.get(field)
+            if raw_val not in (None, ""):
+                try:
+                    parsed = int(str(raw_val).strip())
+                except ValueError:
+                    parsed = 0
+                if parsed > 0:
+                    amount_fen = parsed
+                    break
+        if amount_fen <= 0 and fallback_feedesc:
+            amount_fen = _parse_cny_fen(fallback_feedesc)
+        if amount_fen <= 0:
+            raise RuntimeError("Transfer collected but amount could not be determined")
+
+        external_ref = str(
+            inner.get("transaction_id")
+            or inner.get("trans_id")
+            or inner.get("transfer_id")
+            or ""
+        ).strip()
+        return {"amount_fen": amount_fen, "external_ref": external_ref, "raw": inner}
+
+    async def open_red_packet(self, context_id: str) -> dict:
+        """Open an incoming private WeChat red packet via WeChatPadPro.
+
+        Args:
+            context_id: Realtime red-packet context ID from message.v2.
+
+        Returns:
+            Dict with ``amount_fen`` (int > 0), ``external_ref`` (str), and ``raw``.
+
+        Raises:
+            RuntimeError: If WeChat rejects opening or returns zero received amount.
+        """
+        data = await self._request("TenPay/OpenHongBao", {"contextId": context_id})
+        if not isinstance(data, dict):
+            raise RuntimeError("Invalid TenPay/OpenHongBao response")
+        retcode = data.get("retcode")
+        if retcode not in (None, 0, "0"):
+            retmsg = str(data.get("retmsg") or retcode)
+            raise RuntimeError(f"Red packet open rejected: {retmsg}")
+
+        amount_fen = 0
+        raw_amount = data.get("amount")
+        if raw_amount not in (None, ""):
+            try:
+                amount_fen = int(raw_amount)
+            except (TypeError, ValueError):
+                amount_fen = 0
+        if amount_fen <= 0:
+            records = data.get("record")
+            if isinstance(records, list):
+                for rec in records:
+                    if not isinstance(rec, dict):
+                        continue
+                    user = rec.get("userName") or rec.get("userName_")
+                    if self._self_id and user == self._self_id:
+                        try:
+                            amount_fen = int(rec.get("receiveAmount") or 0)
+                        except (TypeError, ValueError):
+                            amount_fen = 0
+                        if amount_fen > 0:
+                            break
+        if amount_fen <= 0:
+            status_msg = str(
+                data.get("statusMess") or data.get("retmsg") or "zero amount"
+            )
+            raise RuntimeError(f"Red packet yielded no funds: {status_msg}")
+
+        external_ref = str(data.get("receiveId") or data.get("sendId") or "").strip()
+        return {"amount_fen": amount_fen, "external_ref": external_ref, "raw": data}
+
     async def _send(self, target: str, message: MessageChain) -> None:
         async with self._send_lock:
             text, mentions = [], []
@@ -320,11 +563,52 @@ class WeChatPadPro(Platform):
             or not sender
             or not self._self_id
             or sender == self._self_id
-            or row.get("type") != 1
-            or row.get("kind", "text") != "text"
         ):
             return
+        msg_type = row.get("type")
         is_group = row.get("is_group")
+        if msg_type == 49:
+            if (
+                is_group is not False
+                or target != sender
+                or row.get("recipient_id") != self._self_id
+                or not self._private_allowed(sender)
+            ):
+                return
+            timestamp = int(row.get("created_at", 0))
+            mid = str(row.get("new_msg_id") or row.get("id") or "")
+            key = (target, mid)
+            if (
+                not mid
+                or mid == "0"
+                or key in self._seen
+                or timestamp < max(self._since, time.time() - 120)
+            ):
+                return
+            payment = _extract_private_payment(row, mid)
+            if not payment:
+                return
+            msg = AstrBotMessage()
+            msg.type = MessageType.FRIEND_MESSAGE
+            msg.self_id, msg.message_id, msg.timestamp = self._self_id, mid, timestamp
+            msg.group = None
+            msg.session_id = target
+            msg.sender = MessageMember(sender, row.get("sender_name") or sender)
+            msg.message_str = ""
+            msg.message = []
+            msg.raw_message = row
+            event = self.create_event(msg)
+            event.set_extra("wechat_payment", payment)
+            # Mark awake without setting is_at_or_wake_command so payment cards
+            # reach plugin handlers without ever falling through to LLM chat.
+            event.is_wake = True
+            self.commit_event(event)
+            self._seen[key] = None
+            if len(self._seen) > 4096:
+                self._seen.popitem(last=False)
+            return
+        if msg_type != 1 or row.get("kind", "text") != "text":
+            return
         if is_group is True:
             if not self._allowed(target) or sender == target:
                 return
@@ -424,7 +708,7 @@ class WeChatPadPro(Platform):
                     and row.get("is_group") is False
                     and row.get("direction") == "incoming"
                     and row.get("recipient_id") == self._self_id
-                    and row.get("type") == 1
+                    and row.get("type") in (1, 49)
                 ):
                     age = time.monotonic() - self._loaded_contacts
                     if (

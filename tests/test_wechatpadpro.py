@@ -287,3 +287,183 @@ def test_confirmed_text_delivery_uncertain_receipt_accepted():
         )
         is False
     )
+
+
+def test_private_transfer_and_red_packet_intake_and_group_isolation():
+    queue = asyncio.Queue()
+    pad = WeChatPadPro(
+        {"id": "pad", "pad_groups": ["123@chatroom"], "pad_private": "all"},
+        {},
+        queue,
+    )
+    pad._self_id = "wxid_bot"
+    pad._contacts = {"wxid_alice"}
+    now = int(time.time())
+
+    transfer_row = {
+        "conversation_id": "wxid_alice",
+        "sender_id": "wxid_alice",
+        "recipient_id": "wxid_bot",
+        "direction": "incoming",
+        "is_group": False,
+        "type": 49,
+        "kind": "app",
+        "new_msg_id": "9001",
+        "created_at": now,
+        "xml_fields": {
+            "paysubtype": "1",
+            "feedesc": "￥12.50",
+            "transferid": "tf_1",
+            "transcationid": "tx_1",
+        },
+        "app": {
+            "category": "payment_notice",
+            "description": "向你转账12.50元",
+            "transfer": {
+                "collect_ready": True,
+                "collect_context": {"context_id": "9001"},
+            },
+        },
+    }
+    red_packet_row = {
+        "conversation_id": "wxid_alice",
+        "sender_id": "wxid_alice",
+        "recipient_id": "wxid_bot",
+        "direction": "incoming",
+        "is_group": False,
+        "type": 49,
+        "kind": "app",
+        "new_msg_id": "9002",
+        "created_at": now,
+        "app": {
+            "category": "red_packet_notice",
+            "title": "恭喜发财",
+            "red_packet": {
+                "receive_ready": True,
+                "sendid": "send_99",
+                "paymsgid": "pay_99",
+                "receive_context": {"context_id": "9002"},
+            },
+        },
+    }
+
+    # Must drop: group red packet, group transfer, receipt card (paysubtype=3),
+    # already-collected description, outgoing, stranger.
+    pad._accept(
+        red_packet_row
+        | {"is_group": True, "conversation_id": "123@chatroom", "new_msg_id": "9101"}
+    )
+    pad._accept(
+        transfer_row
+        | {"is_group": True, "conversation_id": "123@chatroom", "new_msg_id": "9102"}
+    )
+    pad._accept(
+        transfer_row
+        | {
+            "new_msg_id": "9103",
+            "xml_fields": {"paysubtype": "3", "feedesc": "￥12.50"},
+        }
+    )
+    pad._accept(
+        transfer_row
+        | {
+            "new_msg_id": "9104",
+            "app": transfer_row["app"] | {"description": "已收款￥12.50"},
+        }
+    )
+    pad._accept(transfer_row | {"direction": "outgoing", "new_msg_id": "9105"})
+    pad._accept(
+        transfer_row
+        | {
+            "sender_id": "wxid_stranger",
+            "conversation_id": "wxid_stranger",
+            "new_msg_id": "9106",
+        }
+    )
+    assert queue.empty()
+
+    # Valid private transfer + duplicate suppression
+    pad._accept(transfer_row)
+    pad._accept(transfer_row)
+    ev1 = queue.get_nowait()
+    assert ev1.is_private_chat()
+    assert ev1.is_wake is True
+    assert ev1.is_at_or_wake_command is False
+    assert ev1.get_extra("wechat_payment") == {
+        "source_type": "transfer",
+        "context_id": "9001",
+        "message_id": "9001",
+        "feedesc": "￥12.50",
+        "transfer_id": "tf_1",
+        "transaction_id": "tx_1",
+        "memo": "",
+        "description": "向你转账12.50元",
+    }
+
+    # Valid private red packet
+    pad._accept(red_packet_row)
+    ev2 = queue.get_nowait()
+    assert queue.empty()
+    assert ev2.is_wake is True
+    assert ev2.is_at_or_wake_command is False
+    assert ev2.get_extra("wechat_payment")["source_type"] == "red_packet"
+    assert ev2.get_extra("wechat_payment")["context_id"] == "9002"
+    assert ev2.get_extra("wechat_payment")["send_id"] == "send_99"
+
+
+@pytest.mark.asyncio
+async def test_collect_transfer_and_open_red_packet_parsing():
+    import base64
+    import json
+
+    pad = WeChatPadPro({"id": "pad", "pad_private": "all"}, {}, asyncio.Queue())
+    pad._self_id = "wxid_bot"
+
+    encoded = base64.b64encode(
+        json.dumps(
+            {"retcode": "0", "fee": "1580", "transaction_id": "tx_abc"}
+        ).encode()
+    ).decode()
+    pad._request = AsyncMock(
+        return_value={"BaseResponse": {"ret": 0}, "retText": {"buffer": encoded}}
+    )
+    res = await pad.collect_transfer("ctx_1", fallback_feedesc="￥99.00")
+    assert res["amount_fen"] == 1580
+    assert res["external_ref"] == "tx_abc"
+
+    # Fallback to XML fee text only when TenPay confirms receipt without echoing fee
+    pad._request = AsyncMock(
+        return_value={
+            "BaseResponse": {"ret": 0},
+            "reqText": {"buffer": '{"retcode":"0","trans_id":"tf_77"}'},
+        }
+    )
+    res2 = await pad.collect_transfer("ctx_2", fallback_feedesc="￥20.50")
+    assert res2["amount_fen"] == 2050
+    assert res2["external_ref"] == "tf_77"
+
+    # Non-zero retcode must fail even if fallback_feedesc is present
+    pad._request = AsyncMock(
+        return_value={"reqText": {"buffer": '{"retcode":"268492","retmsg":"expired"}'}}
+    )
+    with pytest.raises(RuntimeError, match="expired"):
+        await pad.collect_transfer("ctx_3", fallback_feedesc="￥20.50")
+
+    # Red packet happy path + zero-amount rejection
+    pad._request = AsyncMock(
+        return_value={
+            "retcode": 0,
+            "amount": 888,
+            "receiveId": "recv_1",
+            "sendId": "send_1",
+        }
+    )
+    rp = await pad.open_red_packet("ctx_rp1")
+    assert rp["amount_fen"] == 888
+    assert rp["external_ref"] == "recv_1"
+
+    pad._request = AsyncMock(
+        return_value={"retcode": 0, "amount": 0, "statusMess": "已领完"}
+    )
+    with pytest.raises(RuntimeError, match="已领完"):
+        await pad.open_red_packet("ctx_rp2")

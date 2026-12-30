@@ -23,6 +23,30 @@
     "hint": "开启后，已绑定用户可在微信私聊发送 /兑换 <卡密> 直接充值到账户。",
     "default": true
   },
+  "enable_wechat_recharge": {
+    "description": "开启私聊转账/红包自动充值",
+    "type": "bool",
+    "hint": "开启后，已绑定用户在微信私聊向机器人转账或发红包时，机器人自动收款/领红包并充值到其 Sub2API 账户；未绑定用户不会收款。",
+    "default": true
+  },
+  "recharge_usd_per_cny": {
+    "description": "充值兑换比例（1 元人民币折算美元余额）",
+    "type": "float",
+    "hint": "默认 1.0，表示 1 元人民币充值 $1.00 Sub2API 余额。",
+    "default": 1.0
+  },
+  "enable_transfer_recharge": {
+    "description": "允许私聊微信转账自动充值",
+    "type": "bool",
+    "hint": "需同时开启“私聊转账/红包自动充值”。仅处理私聊转账。",
+    "default": true
+  },
+  "enable_red_packet_recharge": {
+    "description": "允许私聊微信红包自动充值",
+    "type": "bool",
+    "hint": "需同时开启“私聊转账/红包自动充值”。仅处理私聊红包，绝不领取群红包。",
+    "default": true
+  },
   "timeout_seconds": {
     "description": "请求超时时间（秒）",
     "type": "int",

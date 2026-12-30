@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from astrbot.api import AstrBotConfig, logger, star
 from astrbot.api.event import AstrMessageEvent, MessageChain, filter
 
@@ -13,6 +15,10 @@ def _fmt_usd(value: float | int | None) -> str:
         return f"${float(value or 0):.2f}"
     except (TypeError, ValueError):
         return "$0.00"
+
+
+def _fmt_cny_fen(amount_fen: int) -> str:
+    return f"¥{int(amount_fen) / 100:.2f}"
 
 
 def _fmt_tokens(value: int | float | None) -> str:
@@ -202,8 +208,234 @@ class Main(star.Star):
         ]
         if self.config.get("enable_redeem", True):
             lines.append("/兑换 <卡密>  直接兑换卡密到已绑定账户")
+        if self.config.get("enable_wechat_recharge", True):
+            try:
+                rate = float(self.config.get("recharge_usd_per_cny") or 1.0)
+            except (TypeError, ValueError):
+                rate = 1.0
+            lines.append(
+                f"私聊转账 / 发红包  自动收款并充值余额（1 元 = {_fmt_usd(rate)}）"
+            )
         lines.append("/解绑  解除当前微信与 Sub2API 账户的绑定")
         return "\n".join(lines)
+
+    @filter.event_message_type(filter.EventMessageType.PRIVATE_MESSAGE, priority=100)
+    async def handle_payment(self, event: AstrMessageEvent):
+        """Auto-collect private transfers and red packets for bound Sub2API accounts."""
+        payment = event.get_extra("wechat_payment")
+        if not isinstance(payment, dict):
+            return
+        event.stop_event()
+
+        if not event.is_private_chat():
+            return
+        if not self.config.get("enable_wechat_recharge", True):
+            return
+
+        source_type = str(payment.get("source_type") or "").strip()
+        if source_type == "transfer":
+            if not self.config.get("enable_transfer_recharge", True):
+                return
+            label = "转账"
+        elif source_type == "red_packet":
+            if not self.config.get("enable_red_packet_recharge", True):
+                return
+            label = "红包"
+        else:
+            return
+
+        context_id = str(payment.get("context_id") or "").strip()
+        if not context_id:
+            return
+
+        try:
+            rate = float(self.config.get("recharge_usd_per_cny") or 1.0)
+        except (TypeError, ValueError):
+            rate = 0.0
+        if rate <= 0:
+            logger.error(
+                "Invalid recharge_usd_per_cny config; refusing to collect %s",
+                source_type,
+            )
+            return
+
+        wxid = event.get_sender_id()
+        client = self._client()
+
+        # Pre-check binding BEFORE collecting transfer or opening red packet so
+        # funds from unbound/inactive users are never accepted.
+        try:
+            summary = await client.get_summary(wxid)
+        except Sub2APIError as exc:
+            if exc.status == 404 or exc.code == "WECHAT_NOT_BOUND":
+                await event.send(
+                    MessageChain().message(
+                        f"⚠️ 您尚未绑定 Sub2API 账户，本次{label}未领取（将自动退回）。\n"
+                        "请先发送 /绑定 完成绑定后再私聊转账或发红包充值。"
+                    )
+                )
+                return
+            logger.warning(
+                "Pre-check binding failed before %s (%s)",
+                source_type,
+                exc.code or exc.status,
+            )
+            await event.send(
+                MessageChain().message(
+                    f"⚠️ 暂时无法校验您的 Sub2API 绑定状态，本次{label}未领取，请稍后重试。"
+                )
+            )
+            return
+        except Exception as exc:
+            logger.warning(
+                "Pre-check binding error before %s (%s)",
+                source_type,
+                type(exc).__name__,
+            )
+            await event.send(
+                MessageChain().message(
+                    f"⚠️ 暂时无法校验您的 Sub2API 绑定状态，本次{label}未领取，请稍后重试。"
+                )
+            )
+            return
+
+        if not summary.get("bound"):
+            await event.send(
+                MessageChain().message(
+                    f"⚠️ 您尚未绑定 Sub2API 账户，本次{label}未领取（将自动退回）。\n"
+                    "请先发送 /绑定 完成绑定后再私聊转账或发红包充值。"
+                )
+            )
+            return
+        if summary.get("status") != "active":
+            await event.send(
+                MessageChain().message(
+                    f"⚠️ 您绑定的 Sub2API 账户当前状态异常（{summary.get('status') or '不可用'}），"
+                    f"本次{label}未领取，请联系管理员处理。"
+                )
+            )
+            return
+
+        platform = getattr(event, "platform", None)
+        try:
+            if source_type == "transfer":
+                collected = await platform.collect_transfer(
+                    context_id,
+                    fallback_feedesc=str(payment.get("feedesc") or ""),
+                )
+                ref = (
+                    str(collected.get("external_ref") or "").strip()
+                    or str(payment.get("transaction_id") or "").strip()
+                    or str(payment.get("transfer_id") or "").strip()
+                    or str(payment.get("message_id") or "").strip()
+                    or context_id
+                )
+                idempotency_key = f"wechat:transfer:{ref}"
+            else:
+                collected = await platform.open_red_packet(context_id)
+                ref = (
+                    str(collected.get("external_ref") or "").strip()
+                    or str(payment.get("pay_msg_id") or "").strip()
+                    or str(payment.get("send_id") or "").strip()
+                    or str(payment.get("message_id") or "").strip()
+                    or context_id
+                )
+                idempotency_key = f"wechat:red_packet:{ref}"
+        except Exception as exc:
+            logger.warning(
+                "WeChat %s collection failed for %s: %s",
+                source_type,
+                wxid,
+                exc,
+            )
+            await event.send(
+                MessageChain().message(
+                    f"⚠️ {label}领取失败，本次未入账，请稍后重试或重新发起。"
+                )
+            )
+            return
+
+        amount_fen = int(collected.get("amount_fen") or 0)
+        if amount_fen <= 0:
+            logger.error(
+                "Collected %s for %s returned invalid amount_fen=%s (ref=%s)",
+                source_type,
+                wxid,
+                amount_fen,
+                ref,
+            )
+            await event.send(
+                MessageChain().message(
+                    f"⚠️ {label}金额解析异常，请联系管理员核对凭证号：{idempotency_key}"
+                )
+            )
+            return
+
+        res = None
+        last_exc: Exception | None = None
+        for attempt in range(3):
+            try:
+                res = await client.recharge(
+                    wxid,
+                    idempotency_key=idempotency_key,
+                    source_type=source_type,
+                    amount_fen=amount_fen,
+                    rate_usd_per_cny=rate,
+                    external_ref=ref,
+                    notes=f"微信私聊{label}自动充值 {_fmt_cny_fen(amount_fen)} (ref: {ref})",
+                )
+                last_exc = None
+                break
+            except Sub2APIError as exc:
+                last_exc = exc
+                retryable = (
+                    exc.code in ("TIMEOUT", "NETWORK_ERROR") or exc.status >= 500
+                )
+                if not retryable or attempt == 2:
+                    break
+                await asyncio.sleep(0.5 * (attempt + 1))
+            except Exception as exc:
+                last_exc = exc
+                if attempt == 2:
+                    break
+                await asyncio.sleep(0.5 * (attempt + 1))
+
+        if last_exc is not None or not isinstance(res, dict):
+            logger.error(
+                "CRITICAL: WeChat %s collected (%s fen) for %s but Sub2API credit failed (key=%s): %s",
+                source_type,
+                amount_fen,
+                wxid,
+                idempotency_key,
+                last_exc,
+            )
+            await event.send(
+                MessageChain().message(
+                    f"⚠️ 已收到您的{label}（{_fmt_cny_fen(amount_fen)}），但写入 Sub2API 余额时出现异常。\n"
+                    f"请勿重复{label}，请将以下凭证号发送给管理员补单：\n"
+                    f"凭证号：{idempotency_key}"
+                )
+            )
+            return
+
+        email = (
+            res.get("email")
+            or summary.get("email")
+            or summary.get("email_masked")
+            or "-"
+        )
+        credited_usd = res.get("credited_usd")
+        new_balance = res.get("new_balance")
+        await event.send(
+            MessageChain().message(
+                f"✅ 微信{label}充值成功！\n"
+                f"账号：{email}\n"
+                f"实收金额：{_fmt_cny_fen(amount_fen)}\n"
+                f"折算入账：+{_fmt_usd(credited_usd)}\n"
+                f"当前余额：{_fmt_usd(new_balance)}\n"
+                f"单号：{ref}"
+            )
+        )
 
     async def _cmd_bind(
         self, client: Sub2APIBindClient, wxid: str, sender_name: str
