@@ -467,6 +467,132 @@ async def test_collect_transfer_and_open_red_packet_parsing():
         await pad.open_red_packet("ctx_rp2")
 
 
+def test_auto_accept_and_invite_policy_validation_and_keyword_matching():
+    from pydantic import ValidationError
+
+    from astrbot.core.platform.sources.wechatpadpro.policy import (
+        PadSettings,
+        matches_invite_keyword,
+    )
+
+    settings = PadSettings.from_bot(
+        {
+            "pad_auto_accept_friend": True,
+            "pad_auto_accept_delay": 3,
+            "pad_invite_enabled": True,
+            "pad_invite_group": "58203710927@chatroom",
+            "pad_invite_keywords": [" 售后 ", "群", "售后", ""],
+            "pad_invite_reply": "欢迎进群",
+        }
+    )
+    assert settings.pad_auto_accept_friend is True
+    assert settings.pad_auto_accept_delay == 3
+    assert settings.pad_invite_keywords == ["售后", "群"]
+
+    with pytest.raises(ValidationError):
+        PadSettings.from_bot({"pad_invite_group": "not_a_group"})
+    with pytest.raises(ValidationError):
+        PadSettings.from_bot({"pad_auto_accept_delay": 99})
+
+    kws = ["售后", "群", "进群"]
+    assert matches_invite_keyword("售后", kws) is True
+    assert matches_invite_keyword("/售后", kws) is True
+    assert matches_invite_keyword("拉我进售后群", kws) is True
+    assert matches_invite_keyword("群", kws) is True
+    assert matches_invite_keyword("拉我进群", kws) is True
+    assert matches_invite_keyword("/绑定", kws) is False
+    assert (
+        matches_invite_keyword(
+            "今天路过人民广场发现人群非常热闹大家都在拍照打卡", kws
+        )
+        is False
+    )
+
+
+@pytest.mark.asyncio
+async def test_private_keyword_auto_invite_with_large_group_fallback_and_auto_accept():
+    queue = asyncio.Queue()
+    pad = WeChatPadPro(
+        {
+            "id": "pad",
+            "pad_groups": ["123@chatroom"],
+            "pad_private": "all",
+            "pad_auto_accept_friend": True,
+            "pad_auto_accept_delay": 2,
+            "pad_invite_enabled": True,
+            "pad_invite_group": "58203710927@chatroom",
+            "pad_invite_keywords": ["售后", "群"],
+        },
+        {},
+        queue,
+    )
+    pad._self_id = "wxid_bot"
+    pad._contacts = {"wxid_alice"}
+
+    calls: list[tuple[str, dict]] = []
+
+    async def fake_request(path, payload=None):
+        calls.append((path, payload))
+        if path == "Group/AddChatRoomMember":
+            raise RuntimeError("WeChatPadPro Group/AddChatRoomMember failed (-2028)")
+        return {}
+
+    pad._request = fake_request
+
+    await pad.sync_auto_accept_friend()
+    assert calls[-1] == (
+        "Friend/AutoAccept",
+        {
+            "enabled": True,
+            "scenes": [],
+            "delay_seconds": 2,
+            "process_pending": True,
+        },
+    )
+
+    # Group message containing keyword must NOT trigger auto-invite
+    pad._accept(
+        {
+            "conversation_id": "123@chatroom",
+            "sender_id": "wxid_alice",
+            "direction": "incoming",
+            "is_group": True,
+            "type": 1,
+            "content": "售后",
+            "new_msg_id": "7001",
+            "created_at": int(time.time()),
+            "message_context": {"mentioned_user_ids": ["wxid_bot"]},
+        }
+    )
+    assert not queue.empty()
+    queue.get_nowait()
+
+    # Private message containing keyword triggers invite + fallback + private confirmation, NOT LLM queue
+    pad._accept(
+        {
+            "conversation_id": "wxid_alice",
+            "sender_id": "wxid_alice",
+            "recipient_id": "wxid_bot",
+            "direction": "incoming",
+            "is_group": False,
+            "type": 1,
+            "content": "售后",
+            "new_msg_id": "7002",
+            "created_at": int(time.time()),
+        }
+    )
+    assert queue.empty()
+    await asyncio.gather(*list(pad._bg_tasks))
+
+    paths = [p for p, _ in calls]
+    assert "Group/AddChatRoomMember" in paths
+    assert "Group/InviteChatRoomMember" in paths
+    send_calls = [payload for p, payload in calls if p == "Msg/SendTxt"]
+    assert len(send_calls) == 1
+    assert send_calls[0]["ToWxid"] == "wxid_alice"
+    assert "入群邀请" in send_calls[0]["Content"]
+
+
 @pytest.mark.asyncio
 async def test_upload_image_uses_extended_timeout_and_skips_blank_trailing_text():
     from contextlib import asynccontextmanager

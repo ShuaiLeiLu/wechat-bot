@@ -72,6 +72,14 @@ class PadSettings(BaseModel):
     pad_fortune: bool = True
     pad_meme: bool = True
     pad_soup: bool = True
+    pad_auto_accept_friend: bool = False
+    pad_auto_accept_delay: int = Field(default=2, ge=0, le=60)
+    pad_invite_enabled: bool = False
+    pad_invite_group: str = ""
+    pad_invite_keywords: list[str] = Field(
+        default_factory=lambda: ["售后", "群", "进群", "拉群", "加群"]
+    )
+    pad_invite_reply: str = Field(default="", max_length=500)
 
     @field_validator("pad_groups", "pad_friends")
     @classmethod
@@ -87,9 +95,58 @@ class PadSettings(BaseModel):
                 raise ValueError("Invalid WeChat ID")
         return list(dict.fromkeys(values))
 
+    @field_validator("pad_invite_group")
+    @classmethod
+    def validate_invite_group(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            return ""
+        if (
+            len(value) > 160
+            or any(c.isspace() or c in ":!" for c in value)
+            or not value.endswith("@chatroom")
+        ):
+            raise ValueError("Invalid invite target group ID")
+        return value
+
+    @field_validator("pad_invite_keywords")
+    @classmethod
+    def validate_invite_keywords(cls, values: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for raw in values:
+            if not isinstance(raw, str):
+                raise ValueError("Invite keyword must be a string")
+            kw = raw.strip()
+            if not kw:
+                continue
+            if len(kw) > 40:
+                raise ValueError("Invite keyword is too long")
+            if kw not in cleaned:
+                cleaned.append(kw)
+        if len(cleaned) > 30:
+            raise ValueError("Too many invite keywords")
+        return cleaned
+
     @classmethod
     def from_bot(cls, bot: dict):
         """Read only native management fields from a platform configuration."""
         return cls.model_validate(
             {key: bot[key] for key in cls.model_fields if key in bot}
         )
+
+
+def matches_invite_keyword(text: str, keywords: list[str]) -> bool:
+    """Return True if a private message matches any configured auto-invite keyword."""
+    cleaned = text.strip().lstrip("/").strip().lower()
+    if not cleaned:
+        return False
+    for raw in keywords:
+        kw = raw.strip().lstrip("/").strip().lower()
+        if not kw:
+            continue
+        if len(kw) >= 2:
+            if kw in cleaned:
+                return True
+        elif cleaned == kw or (len(cleaned) <= 12 and kw in cleaned):
+            return True
+    return False

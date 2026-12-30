@@ -25,7 +25,7 @@ from astrbot.api.platform import (
 )
 from astrbot.core.platform.platform import PlatformStatus
 
-from .policy import ACTIVITIES, PadSettings
+from .policy import ACTIVITIES, PadSettings, matches_invite_keyword
 
 
 def _is_confirmed_text_receipt(result: dict) -> bool:
@@ -235,6 +235,8 @@ class WeChatPadPro(Platform):
         self._send_lock = asyncio.Lock()
         self._contacts: set[str] = set()
         self._loaded_contacts = 0.0
+        self._invite_cooldown: dict[str, float] = {}
+        self._bg_tasks: set[asyncio.Task] = set()
 
     def meta(self) -> PlatformMetadata:
         return self._metadata
@@ -397,6 +399,96 @@ class WeChatPadPro(Platform):
         if not self._private_allowed(user):
             raise ValueError("Private chat is not enabled")
         await self._send(user, message)
+
+    async def sync_auto_accept_friend(self) -> None:
+        """Push the configured friend auto-accept policy to WeChatPadPro."""
+        enabled = bool(self.policy.pad_auto_accept_friend)
+        delay = max(0, int(self.policy.pad_auto_accept_delay))
+        await self._request(
+            "Friend/AutoAccept",
+            {
+                "enabled": enabled,
+                "scenes": [],
+                "delay_seconds": delay,
+                "process_pending": enabled,
+            },
+        )
+        logger.info(
+            "WeChat friend auto-accept synchronized (enabled=%s, delay=%ds)",
+            enabled,
+            delay,
+        )
+
+    async def invite_to_group(self, user: str, group: str) -> str:
+        """Add or invite a WeChat friend into a target group.
+
+        Tries direct member addition first (groups <= 40 members) and falls
+        back to sending a group invite link when direct addition is rejected
+        or WeChat reports invite verification is required.
+
+        Args:
+            user: Friend wxid to add/invite.
+            group: Target group ID ending in ``@chatroom``.
+
+        Returns:
+            ``"added"`` if directly added, or ``"invited"`` if an invite card was sent.
+        """
+        if not group or not group.endswith("@chatroom"):
+            raise ValueError("Invalid target group ID")
+        payload = {"ChatRoomName": group, "ToWxids": user}
+        need_invite = False
+        try:
+            data = await self._request("Group/AddChatRoomMember", payload)
+            members = data.get("MemberList") if isinstance(data, dict) else None
+            if isinstance(members, list):
+                for item in members:
+                    if isinstance(item, dict) and item.get("MemberStatus") == 4:
+                        need_invite = True
+                        break
+        except RuntimeError:
+            need_invite = True
+
+        if not need_invite:
+            return "added"
+
+        await self._request("Group/InviteChatRoomMember", payload)
+        return "invited"
+
+    async def _handle_auto_invite(self, sender: str) -> None:
+        group = self.policy.pad_invite_group
+        if not group:
+            return
+        now = time.monotonic()
+        last = self._invite_cooldown.get(sender, 0.0)
+        if now - last < 15.0:
+            return
+        self._invite_cooldown[sender] = now
+        try:
+            mode = await self.invite_to_group(sender, group)
+            custom_reply = self.policy.pad_invite_reply.strip()
+            if custom_reply:
+                text = custom_reply
+            elif mode == "invited":
+                text = "已向您发送入群邀请，请点击卡片确认加入～"
+            else:
+                text = "已拉您进群，请注意查收群消息～"
+            await self.send_private(sender, MessageChain().message(text))
+        except Exception as exc:
+            logger.warning(
+                "WeChat auto-invite failed for %s -> %s: %s",
+                sender,
+                group,
+                exc,
+            )
+            try:
+                await self.send_private(
+                    sender,
+                    MessageChain().message(
+                        "暂时无法拉您进群，请稍后重试或联系管理员～"
+                    ),
+                )
+            except Exception:
+                pass
 
     async def collect_transfer(
         self, context_id: str, fallback_feedesc: str = ""
@@ -679,6 +771,19 @@ class WeChatPadPro(Platform):
             and not getattr(self.policy, "pad_" + activity)
         ):
             return
+        if (
+            not is_group
+            and self.policy.pad_invite_enabled
+            and self.policy.pad_invite_group
+            and matches_invite_keyword(content, self.policy.pad_invite_keywords)
+        ):
+            self._seen[key] = None
+            if len(self._seen) > 4096:
+                self._seen.popitem(last=False)
+            task = asyncio.create_task(self._handle_auto_invite(sender))
+            self._bg_tasks.add(task)
+            task.add_done_callback(self._bg_tasks.discard)
+            return
         msg = AstrBotMessage()
         msg.type = MessageType.GROUP_MESSAGE if is_group else MessageType.FRIEND_MESSAGE
         msg.self_id, msg.message_id, msg.timestamp = self._self_id, mid, timestamp
@@ -765,6 +870,20 @@ class WeChatPadPro(Platform):
                             "WeChatPadPro connected, %d enabled groups",
                             len(self.config.get("pad_groups", [])),
                         )
+                        try:
+                            await self.sync_auto_accept_friend()
+                        except (
+                            aiohttp.ClientError,
+                            TimeoutError,
+                            RuntimeError,
+                            ValueError,
+                            TypeError,
+                            AttributeError,
+                        ) as exc:
+                            logger.warning(
+                                "Unable to synchronize WeChat friend auto-accept (%s)",
+                                type(exc).__name__,
+                            )
                         if (
                             self.policy.pad_private != "off"
                             and not self._loaded_contacts
@@ -813,6 +932,9 @@ class WeChatPadPro(Platform):
 
     async def terminate(self) -> None:
         self._stop.set()
+        for task in list(self._bg_tasks):
+            task.cancel()
+        self._bg_tasks.clear()
         if self._client:
             await self._client.close()
         self.status = PlatformStatus.STOPPED

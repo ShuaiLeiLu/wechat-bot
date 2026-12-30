@@ -63,13 +63,43 @@ const defaults = computed(
 const tuning = computed(
   () => props.draft.pad_tuning?.[props.draft.pad_model] || defaults.value,
 );
-const invalid = computed(() =>
-  Object.entries(props.draft.pad_tuning || {}).some(
-    ([key, entry]) =>
-      !Number.isInteger(entry.context) ||
-      entry.context < 1 ||
-      entry.context > (options.value.model_options?.[key]?.limit || 1048576),
-  ),
+const inviteGroupItems = computed(() => {
+  const list = catalogue.value.map((group) => ({
+    title: group.name
+      ? `${group.name}${group.count != null ? ` (${group.count}人)` : ""}`
+      : group.id,
+    subtitle: group.id,
+    value: group.id,
+  }));
+  const current = props.draft.pad_invite_group;
+  if (current && !list.some((item) => item.value === current)) {
+    list.unshift({ title: current, subtitle: t("retained"), value: current });
+  }
+  return list;
+});
+const delayInvalid = computed(() => {
+  if (!props.draft.pad_auto_accept_friend) return false;
+  const val = Number(props.draft.pad_auto_accept_delay);
+  return !Number.isInteger(val) || val < 0 || val > 60;
+});
+const inviteInvalid = computed(
+  () =>
+    Boolean(props.draft.pad_invite_enabled) &&
+    (!props.draft.pad_invite_group ||
+      !(props.draft.pad_invite_keywords || []).some(
+        (kw) => typeof kw === "string" && kw.trim().length > 0,
+      )),
+);
+const invalid = computed(
+  () =>
+    delayInvalid.value ||
+    inviteInvalid.value ||
+    Object.entries(props.draft.pad_tuning || {}).some(
+      ([key, entry]) =>
+        !Number.isInteger(entry.context) ||
+        entry.context < 1 ||
+        entry.context > (options.value.model_options?.[key]?.limit || 1048576),
+    ),
 );
 defineExpose({ invalid });
 function resetTuning() {
@@ -236,6 +266,118 @@ onMounted(() => load());
         variant="outlined"
         density="comfortable"
       />
+      <v-divider class="my-5" />
+      <div class="row">
+        <div>
+          <h3>{{ t("autoAccept") }}</h3>
+          <p>{{ t("autoAcceptHint") }}</p>
+        </div>
+        <v-switch
+          v-model="draft.pad_auto_accept_friend"
+          :aria-label="t('autoAccept')"
+          density="compact"
+          hide-details
+          inset
+          color="success"
+          class="toggle"
+        />
+      </div>
+      <v-text-field
+        v-if="draft.pad_auto_accept_friend"
+        :model-value="draft.pad_auto_accept_delay"
+        @update:model-value="
+          draft.pad_auto_accept_delay =
+            $event === '' ? 0 : Math.trunc(Number($event))
+        "
+        type="number"
+        inputmode="numeric"
+        min="0"
+        max="60"
+        step="1"
+        class="mt-3"
+        :label="t('autoAcceptDelay')"
+        :hint="t('autoAcceptDelayHint')"
+        persistent-hint
+        suffix="s"
+        variant="outlined"
+        density="comfortable"
+        :error="delayInvalid"
+      />
+      <v-divider class="my-5" />
+      <div class="row">
+        <div>
+          <h3>{{ t("autoInvite") }}</h3>
+          <p>{{ t("autoInviteHint") }}</p>
+        </div>
+        <v-switch
+          v-model="draft.pad_invite_enabled"
+          :aria-label="t('autoInvite')"
+          density="compact"
+          hide-details
+          inset
+          color="success"
+          class="toggle"
+        />
+      </div>
+      <div v-if="draft.pad_invite_enabled" class="mt-3">
+        <v-alert
+          v-if="draft.pad_private === 'off'"
+          type="warning"
+          density="compact"
+          variant="tonal"
+          class="mb-3"
+          >{{ t("autoInvitePrivateWarn") }}</v-alert
+        >
+        <v-autocomplete
+          v-model="draft.pad_invite_group"
+          :items="inviteGroupItems"
+          item-title="title"
+          item-value="value"
+          :label="t('inviteGroup')"
+          :placeholder="t('inviteGroupPlaceholder')"
+          :hint="t('inviteGroupHint')"
+          persistent-hint
+          clearable
+          variant="outlined"
+          density="comfortable"
+          :error="!draft.pad_invite_group"
+          class="mb-3"
+        >
+          <template #item="{ props: itemProps, item }">
+            <v-list-item
+              v-bind="itemProps"
+              :subtitle="item.raw.subtitle"
+            />
+          </template>
+        </v-autocomplete>
+        <v-combobox
+          v-model="draft.pad_invite_keywords"
+          chips
+          multiple
+          closable-chips
+          :label="t('inviteKeywords')"
+          :hint="t('inviteKeywordsHint')"
+          persistent-hint
+          :error="
+            !(draft.pad_invite_keywords || []).some(
+              (kw) => typeof kw === 'string' && kw.trim().length > 0,
+            )
+          "
+          variant="outlined"
+          density="comfortable"
+          class="mb-3"
+        />
+        <v-text-field
+          v-model="draft.pad_invite_reply"
+          :label="t('inviteReply')"
+          :placeholder="t('inviteReplyPlaceholder')"
+          :hint="t('inviteReplyHint')"
+          persistent-hint
+          maxlength="500"
+          variant="outlined"
+          density="comfortable"
+        />
+      </div>
       <v-divider class="my-5" />
       <h3>{{ t("groupPolicy") }}</h3>
       <p>{{ t("groupHint") }}</p>
