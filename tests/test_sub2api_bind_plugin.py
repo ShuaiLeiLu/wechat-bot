@@ -364,3 +364,84 @@ async def test_private_transfer_and_red_packet_recharge_happy_path_and_retry(
     assert fake_client.recharge.await_args.kwargs["rate_usd_per_cny"] == 0.5
     assert "¥5.00" in ev_rp.sent[0]
     assert "+$2.50" in ev_rp.sent[0]
+
+
+@pytest.mark.asyncio
+async def test_low_balance_alert_notifies_once_and_resets_after_topup(
+    monkeypatch, tmp_path
+):
+    mod = _load_plugin_module()
+    sent_alerts: list[tuple[str, str]] = []
+
+    class FakePlatform:
+        _self_id = "wxid_bot"
+
+        def meta(self):
+            return SimpleNamespace(name="wechatpadpro")
+
+        async def send_private(self, wxid: str, chain):
+            sent_alerts.append(
+                (wxid, "".join(getattr(c, "text", "") for c in chain.chain))
+            )
+
+    ctx = SimpleNamespace(
+        platform_manager=SimpleNamespace(get_insts=lambda: [FakePlatform()])
+    )
+    plugin = mod.Main(
+        ctx,
+        {
+            "sub2api_api_url": "http://sub2api:8080",
+            "sub2api_public_url": "https://zhisuanapi.cn",
+            "admin_api_key": "adm_test",
+            "enable_low_balance_alert": True,
+            "low_balance_threshold_usd": 20.0,
+        },
+    )
+    plugin._state_path_override = tmp_path / "low_balance_notified.json"
+
+    balances = [
+        {
+            "wxid": "wxid_alice",
+            "email": "alice@example.com",
+            "balance": 8.61,
+            "status": "active",
+        },
+        {
+            "wxid": "wxid_bob",
+            "email": "bob@example.com",
+            "balance": 25.0,
+            "status": "active",
+        },
+        {
+            "wxid": "wxid_disabled",
+            "email": "dis@example.com",
+            "balance": 1.0,
+            "status": "disabled",
+        },
+    ]
+    fake_client = SimpleNamespace(
+        is_configured=lambda: True,
+        list_bound_balances=AsyncMock(side_effect=lambda: balances),
+    )
+    monkeypatch.setattr(plugin, "_client", lambda: fake_client)
+
+    # 1st check: alice < $20 gets notified once; bob >= $20 and disabled skipped.
+    assert await plugin._check_low_balances_once() == 1
+    assert len(sent_alerts) == 1
+    assert sent_alerts[0][0] == "wxid_alice"
+    assert "alice@example.com" in sent_alerts[0][1]
+    assert "$8.61" in sent_alerts[0][1]
+    assert "$20.00" in sent_alerts[0][1]
+
+    # 2nd check while still < $20: MUST NOT push again!
+    balances[0]["balance"] = 5.0
+    assert await plugin._check_low_balances_once() == 0
+    assert len(sent_alerts) == 1
+
+    # Top-up above $20 resets state; next drop below $20 notifies once again.
+    balances[0]["balance"] = 20.0
+    assert await plugin._check_low_balances_once() == 0
+    balances[0]["balance"] = 19.99
+    assert await plugin._check_low_balances_once() == 1
+    assert len(sent_alerts) == 2
+    assert "$19.99" in sent_alerts[1][1]

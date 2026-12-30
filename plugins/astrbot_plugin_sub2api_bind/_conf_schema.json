@@ -47,6 +47,24 @@
     "hint": "需同时开启“私聊转账/红包自动充值”。仅处理私聊红包，绝不领取群红包。",
     "default": true
   },
+  "enable_low_balance_alert": {
+    "description": "开启余额不足自动推送",
+    "type": "bool",
+    "hint": "开启后，后台定时检查已绑定账户余额，低于阈值时私聊提醒一次；充值恢复到阈值及以上后自动重置。",
+    "default": true
+  },
+  "low_balance_threshold_usd": {
+    "description": "余额不足提醒阈值（美元）",
+    "type": "float",
+    "hint": "默认 20.0，表示账户余额低于 $20.00 时推送一次提醒。",
+    "default": 20.0
+  },
+  "low_balance_check_interval_minutes": {
+    "description": "余额不足检查间隔（分钟）",
+    "type": "int",
+    "hint": "后台轮询 Sub2API 已绑定账户余额的时间间隔，默认 5 分钟（最小 1 分钟）。",
+    "default": 5
+  },
   "timeout_seconds": {
     "description": "请求超时时间（秒）",
     "type": "int",

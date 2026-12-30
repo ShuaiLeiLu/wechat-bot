@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import time
+from pathlib import Path
 
 from astrbot.api import AstrBotConfig, logger, star
 from astrbot.api.event import AstrMessageEvent, MessageChain, filter
+from astrbot.api.star import StarTools
 
 from .client import Sub2APIBindClient, Sub2APIError
 
@@ -120,6 +124,170 @@ class Main(star.Star):
     def __init__(self, context: star.Context, config: AstrBotConfig):
         super().__init__(context)
         self.config = config
+        self._alert_task: asyncio.Task | None = None
+        self._state_path_override: Path | None = None
+
+    async def initialize(self) -> None:
+        if self._alert_task is None or self._alert_task.done():
+            self._alert_task = asyncio.create_task(self._low_balance_loop())
+
+    async def terminate(self) -> None:
+        if self._alert_task and not self._alert_task.done():
+            self._alert_task.cancel()
+            try:
+                await self._alert_task
+            except asyncio.CancelledError:
+                pass
+        self._alert_task = None
+
+    def _alert_state_path(self) -> Path:
+        if self._state_path_override is not None:
+            return self._state_path_override
+        data_dir = StarTools.get_data_dir("astrbot_plugin_sub2api_bind")
+        data_dir.mkdir(parents=True, exist_ok=True)
+        return data_dir / "low_balance_notified.json"
+
+    def _load_notified_state(self) -> dict[str, dict]:
+        path = self._alert_state_path()
+        if not path.exists():
+            return {}
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                return {str(k): v for k, v in raw.items() if isinstance(v, dict)}
+        except (OSError, json.JSONDecodeError, ValueError):
+            logger.warning("Failed to read low-balance alert state; starting clean")
+        return {}
+
+    def _save_notified_state(self, state: dict[str, dict]) -> None:
+        path = self._alert_state_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(
+            json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        tmp.replace(path)
+
+    def _clear_notified_wxid(self, wxid: str) -> None:
+        state = self._load_notified_state()
+        if wxid in state:
+            state.pop(wxid, None)
+            self._save_notified_state(state)
+
+    def _get_wechat_platform(self):
+        pm = getattr(self.context, "platform_manager", None)
+        if pm is None or not hasattr(pm, "get_insts"):
+            return None
+        for inst in pm.get_insts():
+            meta = inst.meta() if hasattr(inst, "meta") else None
+            if (
+                meta is not None
+                and getattr(meta, "name", "") == "wechatpadpro"
+                and hasattr(inst, "send_private")
+                and getattr(inst, "_self_id", "")
+            ):
+                return inst
+        return None
+
+    async def _low_balance_loop(self) -> None:
+        # Wait briefly so WeChatPadPro finishes connecting and syncing contacts.
+        await asyncio.sleep(20)
+        while True:
+            try:
+                await self._check_low_balances_once()
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning(
+                    "Low-balance check iteration failed (%s): %s",
+                    type(exc).__name__,
+                    exc,
+                )
+            try:
+                interval_min = int(
+                    self.config.get("low_balance_check_interval_minutes") or 5
+                )
+            except (TypeError, ValueError):
+                interval_min = 5
+            await asyncio.sleep(max(60, interval_min * 60))
+
+    async def _check_low_balances_once(self) -> int:
+        if not self.config.get("enable_low_balance_alert", True):
+            return 0
+        try:
+            threshold = float(self.config.get("low_balance_threshold_usd") or 20.0)
+        except (TypeError, ValueError):
+            threshold = 20.0
+        if threshold <= 0:
+            return 0
+
+        client = self._client()
+        if not client.is_configured():
+            return 0
+        platform = self._get_wechat_platform()
+        if platform is None:
+            return 0
+
+        items = await client.list_bound_balances()
+        state = self._load_notified_state()
+        dirty = False
+
+        active_wxids = {
+            str(item.get("wxid") or "").strip()
+            for item in items
+            if isinstance(item, dict) and item.get("wxid")
+        }
+        for stale in list(state):
+            if stale not in active_wxids:
+                state.pop(stale, None)
+                dirty = True
+
+        sent_count = 0
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            wxid = str(item.get("wxid") or "").strip()
+            if not wxid or item.get("status") != "active":
+                continue
+            try:
+                balance = float(item.get("balance") or 0.0)
+            except (TypeError, ValueError):
+                continue
+
+            if balance >= threshold:
+                if wxid in state:
+                    state.pop(wxid, None)
+                    dirty = True
+                continue
+
+            if wxid in state:
+                continue
+
+            email = str(item.get("email") or "-")
+            msg = (
+                "⚠️ Sub2API 余额不足提醒\n"
+                f"账号：{email}\n"
+                f"当前余额：{_fmt_usd(balance)}（已低于 {_fmt_usd(threshold)} 提醒阈值）\n"
+                "可直接私聊我微信转账、发红包或发送 /兑换 <卡密> 快速充值。"
+            )
+            try:
+                await platform.send_private(wxid, MessageChain().message(msg))
+            except Exception as exc:
+                logger.warning("Failed to send low-balance alert to %s: %s", wxid, exc)
+                continue
+
+            state[wxid] = {
+                "notified_at": int(time.time()),
+                "balance": round(balance, 4),
+                "threshold": threshold,
+            }
+            self._save_notified_state(state)
+            dirty = False
+            sent_count += 1
+
+        if dirty:
+            self._save_notified_state(state)
+        return sent_count
 
     def _client(self) -> Sub2APIBindClient:
         return Sub2APIBindClient(
@@ -428,6 +596,12 @@ class Main(star.Star):
         if credit_usd is None:
             credit_usd = res.get("credited_usd")
         new_balance = res.get("new_balance")
+        try:
+            threshold = float(self.config.get("low_balance_threshold_usd") or 20.0)
+            if new_balance is not None and float(new_balance) >= threshold:
+                self._clear_notified_wxid(wxid)
+        except (TypeError, ValueError, OSError):
+            pass
         await event.send(
             MessageChain().message(
                 f"✅ 微信{label}充值成功！\n"
@@ -464,6 +638,10 @@ class Main(star.Star):
         removed = await client.unbind(wxid)
         if not removed:
             return "当前微信尚未绑定任何 Sub2API 账户。"
+        try:
+            self._clear_notified_wxid(wxid)
+        except OSError:
+            pass
         return "已解除当前微信与 Sub2API 账户的绑定。如需重新绑定，请发送 /绑定。"
 
     async def _cmd_summary(self, client: Sub2APIBindClient, wxid: str) -> str:

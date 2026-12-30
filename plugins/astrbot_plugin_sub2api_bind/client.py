@@ -136,6 +136,11 @@ class Sub2APIBindClient:
             },
         )
 
+    async def list_bound_balances(self) -> list[dict[str, Any]]:
+        data = await self._request("GET", "/balances")
+        items = data.get("items")
+        return items if isinstance(items, list) else []
+
     async def unbind(self, wxid: str) -> bool:
         data = await self._request("DELETE", f"/bindings/{quote(wxid, safe='')}")
         return bool(data.get("unbound"))
