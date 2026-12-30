@@ -424,14 +424,16 @@ class Main(star.Star):
             or summary.get("email_masked")
             or "-"
         )
-        credited_usd = res.get("credited_usd")
+        credit_usd = res.get("credit_usd")
+        if credit_usd is None:
+            credit_usd = res.get("credited_usd")
         new_balance = res.get("new_balance")
         await event.send(
             MessageChain().message(
                 f"✅ 微信{label}充值成功！\n"
                 f"账号：{email}\n"
                 f"实收金额：{_fmt_cny_fen(amount_fen)}\n"
-                f"折算入账：+{_fmt_usd(credited_usd)}\n"
+                f"折算入账：+{_fmt_usd(credit_usd)}\n"
                 f"当前余额：{_fmt_usd(new_balance)}\n"
                 f"单号：{ref}"
             )

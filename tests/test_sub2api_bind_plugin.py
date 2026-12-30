@@ -299,9 +299,9 @@ async def test_private_transfer_and_red_packet_recharge_happy_path_and_retry(
                 client_mod.Sub2APIError(504, "timeout", "TIMEOUT"),
                 {
                     "email": "alice@example.com",
-                    "credited_usd": 12.5,
+                    "credit_usd": 12.5,
                     "new_balance": 22.5,
-                    "duplicate": False,
+                    "already_credited": False,
                 },
             ]
         ),
@@ -338,9 +338,9 @@ async def test_private_transfer_and_red_packet_recharge_happy_path_and_retry(
     fake_client.recharge = AsyncMock(
         return_value={
             "email": "alice@example.com",
-            "credited_usd": 2.5,
+            "credit_usd": 2.5,
             "new_balance": 25.0,
-            "duplicate": False,
+            "already_credited": False,
         }
     )
     ev_rp = FakeEvent(
