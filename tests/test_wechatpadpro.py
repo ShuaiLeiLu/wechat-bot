@@ -632,3 +632,106 @@ async def test_upload_image_uses_extended_timeout_and_skips_blank_trailing_text(
     assert url == "http://pad.local/api/Msg/UploadImg"
     assert kwargs["json"] == {"Base64": "AAAA", "ToWxid": "123@chatroom"}
     assert kwargs["timeout"] == aiohttp.ClientTimeout(total=90)
+
+
+def test_holiday_calendar_solar_and_lunar_accuracy():
+    from datetime import date
+
+    from astrbot.core.platform.sources.wechatpadpro.holidays import (
+        build_holiday_greeting,
+        holidays_for_date,
+        upcoming_holidays,
+    )
+
+    assert [h.name for h in holidays_for_date(date(2027, 1, 1))] == ["元旦"]
+    assert [h.name for h in holidays_for_date(date(2027, 2, 5))] == ["除夕"]
+    assert [h.name for h in holidays_for_date(date(2027, 2, 6))] == ["春节"]
+    assert [h.name for h in holidays_for_date(date(2027, 2, 20))] == ["元宵节"]
+    assert [h.name for h in holidays_for_date(date(2027, 4, 5))] == ["清明节"]
+    assert [h.name for h in holidays_for_date(date(2027, 6, 9))] == ["端午节"]
+    assert [h.name for h in holidays_for_date(date(2027, 9, 15))] == ["中秋节"]
+    # Leap-month year (2028 has leap 5th month) still resolves post-leap holidays accurately
+    assert [h.name for h in holidays_for_date(date(2028, 8, 26))] == ["七夕节"]
+    assert [h.name for h in holidays_for_date(date(2028, 10, 3))] == ["中秋节"]
+    assert holidays_for_date(date(2027, 1, 2)) == []
+
+    # Qingming default greeting should never say "快乐"
+    qm = build_holiday_greeting(date(2027, 4, 5))
+    assert qm is not None and "快乐" not in qm[1]
+
+    # Custom template supports {holiday} and {year}
+    custom = build_holiday_greeting(
+        date(2027, 1, 1), template="祝大家 {year} {holiday}大吉！"
+    )
+    assert custom == ("new_year", "祝大家 2027 元旦大吉！")
+
+    upcoming = upcoming_holidays(date(2026, 12, 31), limit=3)
+    assert upcoming == [
+        {"date": "2027-01-01", "name": "元旦"},
+        {"date": "2027-02-05", "name": "除夕"},
+        {"date": "2027-02-06", "name": "春节"},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_midnight_holiday_dispatch_window_idempotency_and_targets(tmp_path):
+    from datetime import datetime
+
+    from astrbot.core.platform.platform import PlatformStatus
+    from astrbot.core.platform.sources.wechatpadpro.holidays import SHANGHAI_TZ
+
+    pad = WeChatPadPro(
+        {
+            "id": "pad",
+            "pad_groups": ["111@chatroom", "222@chatroom"],
+            "pad_holiday_enabled": True,
+            "pad_holiday_groups": [],
+            "pad_holiday_template": "",
+        },
+        {},
+        asyncio.Queue(),
+    )
+    pad._self_id = "wxid_bot"
+    pad.status = PlatformStatus.RUNNING
+    pad._holiday_state_path_override = tmp_path / "holiday_sent.json"
+
+    sent: list[tuple[str, str]] = []
+
+    async def fake_request(path, payload=None):
+        if path == "Msg/SendTxt":
+            sent.append((payload["ToWxid"], payload["Content"]))
+        return {}
+
+    pad._request = fake_request
+
+    # Outside midnight window (00:15 or 23:59) -> must not send
+    assert (
+        await pad._dispatch_holiday_greetings(
+            datetime(2027, 1, 1, 0, 15, 0, tzinfo=SHANGHAI_TZ)
+        )
+        == 0
+    )
+    assert (
+        await pad._dispatch_holiday_greetings(
+            datetime(2026, 12, 31, 23, 59, 59, tzinfo=SHANGHAI_TZ)
+        )
+        == 0
+    )
+    assert sent == []
+
+    # At 2027-01-01 00:00:01 -> sends once to each enabled group
+    midnight = datetime(2027, 1, 1, 0, 0, 1, tzinfo=SHANGHAI_TZ)
+    assert await pad._dispatch_holiday_greetings(midnight) == 2
+    assert [g for g, _ in sent] == ["111@chatroom", "222@chatroom"]
+    assert "2027 元旦快乐" in sent[0][1]
+
+    # Second tick inside 00:00-00:09 (or after restart) -> idempotent, sends 0
+    assert await pad._dispatch_holiday_greetings(midnight) == 0
+    assert len(sent) == 2
+
+    # Explicit pad_holiday_groups overrides pad_groups
+    pad.policy.pad_holiday_groups = ["999@chatroom"]
+    pad.policy.pad_holiday_template = "🎉 {year} {holiday}好！"
+    spring = datetime(2027, 2, 6, 0, 0, 2, tzinfo=SHANGHAI_TZ)
+    assert await pad._dispatch_holiday_greetings(spring) == 1
+    assert sent[-1] == ("999@chatroom", "🎉 2027 春节好！")

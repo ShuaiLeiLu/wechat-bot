@@ -80,11 +80,14 @@ class PadSettings(BaseModel):
         default_factory=lambda: ["售后", "群", "进群", "拉群", "加群"]
     )
     pad_invite_reply: str = Field(default="", max_length=500)
+    pad_holiday_enabled: bool = False
+    pad_holiday_groups: list[str] = Field(default_factory=list)
+    pad_holiday_template: str = Field(default="", max_length=1000)
 
-    @field_validator("pad_groups", "pad_friends")
+    @field_validator("pad_groups", "pad_friends", "pad_holiday_groups")
     @classmethod
     def validate_ids(cls, values, info):
-        groups = info.field_name == "pad_groups"
+        groups = info.field_name in ("pad_groups", "pad_holiday_groups")
         for value in values:
             if (
                 not value

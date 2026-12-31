@@ -6,7 +6,9 @@ import json
 import re
 import time
 from collections import OrderedDict
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from pathlib import Path
 
 import aiohttp
 
@@ -24,7 +26,9 @@ from astrbot.api.platform import (
     register_platform_adapter,
 )
 from astrbot.core.platform.platform import PlatformStatus
+from astrbot.core.utils.astrbot_path import get_astrbot_data_path
 
+from .holidays import SHANGHAI_TZ, build_holiday_greeting
 from .policy import ACTIVITIES, PadSettings, matches_invite_keyword
 
 
@@ -237,6 +241,8 @@ class WeChatPadPro(Platform):
         self._loaded_contacts = 0.0
         self._invite_cooldown: dict[str, float] = {}
         self._bg_tasks: set[asyncio.Task] = set()
+        self._holiday_task: asyncio.Task | None = None
+        self._holiday_state_path_override: Path | None = None
 
     def meta(self) -> PlatformMetadata:
         return self._metadata
@@ -488,6 +494,115 @@ class WeChatPadPro(Platform):
                     ),
                 )
             except Exception:
+                pass
+
+    def _holiday_state_path(self) -> Path:
+        if self._holiday_state_path_override is not None:
+            return self._holiday_state_path_override
+        return Path(get_astrbot_data_path()) / "wechatpadpro_holiday_sent.json"
+
+    def _load_holiday_sent(self) -> dict[str, int]:
+        path = self._holiday_state_path()
+        if not path.exists():
+            return {}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return {
+                    str(k): int(v)
+                    for k, v in data.items()
+                    if isinstance(v, (int, float))
+                }
+        except (OSError, json.JSONDecodeError, ValueError, TypeError):
+            logger.warning("Failed to load WeChat holiday greeting state")
+        return {}
+
+    def _save_holiday_sent(self, state: dict[str, int]) -> None:
+        cutoff = int(time.time()) - 60 * 86400
+        pruned = {k: v for k, v in state.items() if v >= cutoff}
+        path = self._holiday_state_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(
+            json.dumps(pruned, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        tmp.replace(path)
+
+    async def _dispatch_holiday_greetings(self, now: datetime | None = None) -> int:
+        """Send midnight holiday greetings once per holiday and group."""
+        if not self.policy.pad_holiday_enabled:
+            return 0
+        current = now or datetime.now(SHANGHAI_TZ)
+        # Only send during the 00:00-00:09 Asia/Shanghai window so daytime
+        # restarts never resend, while brief midnight reconnects still recover.
+        if current.hour != 0 or current.minute >= 10:
+            return 0
+        if not self._self_id or self.status != PlatformStatus.RUNNING:
+            return 0
+        targets = self.policy.pad_holiday_groups or self.policy.pad_groups
+        if not targets:
+            return 0
+        built = build_holiday_greeting(current.date(), self.policy.pad_holiday_template)
+        if not built:
+            return 0
+        holiday_key, greeting_text = built
+        bot_id = str(self.config.get("id") or "pad")
+        date_str = current.date().isoformat()
+        sent_map = self._load_holiday_sent()
+        sent_count = 0
+
+        for group in targets:
+            if not isinstance(group, str) or not group.endswith("@chatroom"):
+                continue
+            record_key = f"{bot_id}:{date_str}:{holiday_key}:{group}"
+            if record_key in sent_map:
+                continue
+            try:
+                await self._send(group, MessageChain().message(greeting_text))
+                sent_map[record_key] = int(time.time())
+                self._save_holiday_sent(sent_map)
+                sent_count += 1
+                logger.info(
+                    "Sent %s holiday greeting to WeChat group %s",
+                    holiday_key,
+                    group,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Failed to send %s holiday greeting to %s: %s",
+                    holiday_key,
+                    group,
+                    exc,
+                )
+            if len(targets) > 1:
+                await asyncio.sleep(1.0)
+        return sent_count
+
+    async def _holiday_scheduler_loop(self) -> None:
+        while not self._stop.is_set():
+            now = datetime.now(SHANGHAI_TZ)
+            try:
+                await self._dispatch_holiday_greetings(now)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning(
+                    "WeChat holiday scheduler tick failed (%s): %s",
+                    type(exc).__name__,
+                    exc,
+                )
+            now = datetime.now(SHANGHAI_TZ)
+            if now.hour == 0 and now.minute < 10:
+                sleep_seconds = 15.0
+            else:
+                next_midnight = (now + timedelta(days=1)).replace(
+                    hour=0, minute=0, second=1, microsecond=0
+                )
+                delta = (next_midnight - now).total_seconds()
+                sleep_seconds = min(30.0, max(1.0, delta))
+            try:
+                await asyncio.wait_for(self._stop.wait(), sleep_seconds)
+            except TimeoutError:
                 pass
 
     async def collect_transfer(
@@ -850,6 +965,8 @@ class WeChatPadPro(Platform):
             headers={"X-Access-Token": token}, timeout=aiohttp.ClientTimeout(total=25)
         ) as client:
             self._client = client
+            if self._holiday_task is None or self._holiday_task.done():
+                self._holiday_task = asyncio.create_task(self._holiday_scheduler_loop())
             while not self._stop.is_set():
                 try:
                     profile = await self._request("User/GetOnlineInfo")
@@ -932,6 +1049,9 @@ class WeChatPadPro(Platform):
 
     async def terminate(self) -> None:
         self._stop.set()
+        if self._holiday_task and not self._holiday_task.done():
+            self._holiday_task.cancel()
+        self._holiday_task = None
         for task in list(self._bg_tasks):
             task.cancel()
         self._bg_tasks.clear()

@@ -102,6 +102,12 @@ async def wechat_pad_settings(
     service: BotConfigService = Depends(get_service),
 ):
     """Load the saved platform's groups, chat models and persona choices."""
+    from datetime import datetime
+
+    from astrbot.core.platform.sources.wechatpadpro.holidays import (
+        SHANGHAI_TZ,
+        upcoming_holidays,
+    )
     from astrbot.core.platform.sources.wechatpadpro.policy import model_options
 
     core = service.core_lifecycle
@@ -122,6 +128,7 @@ async def wechat_pad_settings(
         "default_model": agent.get("model", {}).get("provider_id", ""),
         "default_persona": agent.get("persona", {}).get("persona_id", ""),
         "default_prompt": agent.get("persona", {}).get("system_prompt", ""),
+        "upcoming_holidays": upcoming_holidays(datetime.now(SHANGHAI_TZ).date()),
         "groups": None,
         "complete": False,
     }

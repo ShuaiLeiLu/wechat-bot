@@ -66,7 +66,7 @@
     <div v-else class="bot-editor__body" :class="{ 'pad-body': isPad }">
       <template v-if="isPad">
         <v-tabs v-model="padTab" class="pad-tabs" density="comfortable" color="primary" show-arrows>
-          <v-tab v-for="tab in ['groups','reply','ai','games','access']" :key="tab" :value="tab">
+          <v-tab v-for="tab in ['groups','reply','ai','games','holidays','access']" :key="tab" :value="tab">
             {{ tm(`pad.${tab}`) }}
           </v-tab>
         </v-tabs>

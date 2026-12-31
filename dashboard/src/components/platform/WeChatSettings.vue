@@ -9,6 +9,7 @@ import {
   CalendarCheck,
   Smile,
   Soup,
+  Sparkles,
 } from "@lucide/vue";
 import { botApi } from "@/api/v1";
 import { useModuleI18n } from "@/i18n/composables";
@@ -77,6 +78,22 @@ const inviteGroupItems = computed(() => {
   }
   return list;
 });
+const holidayGroupItems = computed(() => {
+  const list = catalogue.value.map((group) => ({
+    title: group.name
+      ? `${group.name}${group.count != null ? ` (${group.count}人)` : ""}`
+      : group.id,
+    subtitle: group.id,
+    value: group.id,
+  }));
+  for (const id of props.draft.pad_holiday_groups || []) {
+    if (id && !list.some((item) => item.value === id)) {
+      list.unshift({ title: id, subtitle: t("retained"), value: id });
+    }
+  }
+  return list;
+});
+const upcomingHolidays = computed(() => options.value.upcoming_holidays || []);
 const delayInvalid = computed(() => {
   if (!props.draft.pad_auto_accept_friend) return false;
   const val = Number(props.draft.pad_auto_accept_delay);
@@ -565,6 +582,88 @@ onMounted(() => load());
         </div>
       </div>
       <p class="menu"><MessagesSquare :size="16" />{{ t("menu") }}</p>
+    </section>
+    <section v-show="tab === 'holidays'">
+      <div class="row">
+        <div>
+          <h3>{{ t("holidayTitle") }}</h3>
+          <p>{{ t("holidayHint") }}</p>
+        </div>
+        <v-switch
+          v-model="draft.pad_holiday_enabled"
+          :aria-label="t('holidayTitle')"
+          density="compact"
+          hide-details
+          inset
+          color="success"
+          class="toggle"
+        />
+      </div>
+      <div v-if="draft.pad_holiday_enabled" class="mt-4">
+        <v-alert
+          v-if="!(draft.pad_holiday_groups?.length || draft.pad_groups?.length)"
+          type="warning"
+          density="compact"
+          variant="tonal"
+          class="mb-4"
+          >{{ t("holidayNoGroupWarn") }}</v-alert
+        >
+        <v-autocomplete
+          v-model="draft.pad_holiday_groups"
+          :items="holidayGroupItems"
+          item-title="title"
+          item-value="value"
+          chips
+          multiple
+          closable-chips
+          clearable
+          :label="t('holidayGroups')"
+          :placeholder="t('holidayGroupsPlaceholder')"
+          :hint="t('holidayGroupsHint')"
+          persistent-hint
+          variant="outlined"
+          density="comfortable"
+          class="mb-4"
+        >
+          <template #item="{ props: itemProps, item }">
+            <v-list-item
+              v-bind="itemProps"
+              :subtitle="item.raw.subtitle"
+            />
+          </template>
+        </v-autocomplete>
+        <v-textarea
+          v-model="draft.pad_holiday_template"
+          :label="t('holidayTemplate')"
+          :placeholder="t('holidayTemplatePlaceholder')"
+          :hint="t('holidayTemplateHint')"
+          persistent-hint
+          counter="1000"
+          maxlength="1000"
+          rows="4"
+          auto-grow
+          variant="outlined"
+        />
+      </div>
+      <div v-if="upcomingHolidays.length" class="mt-5">
+        <div class="row mb-2">
+          <strong>{{ t("holidayUpcoming") }}</strong>
+          <small>{{ t("holidayScheduleNote") }}</small>
+        </div>
+        <div class="rooms">
+          <div
+            v-for="item in upcomingHolidays"
+            :key="item.date"
+            class="room"
+          >
+            <span class="room-icon"><Sparkles :size="17" /></span>
+            <span class="room-copy">
+              <strong>{{ item.name }}</strong>
+              <small>{{ item.date }} 00:00 (Asia/Shanghai)</small>
+            </span>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
 </template>
