@@ -616,6 +616,21 @@ onMounted(() => load(false));
           class="mb-4"
           >{{ t("holidayNoGroupWarn") }}</v-alert
         >
+        <div class="row mb-4">
+          <div>
+            <strong>{{ t("holidayAi") }}</strong>
+            <small>{{ t("holidayAiHint") }}</small>
+          </div>
+          <v-switch
+            v-model="draft.pad_holiday_ai"
+            :aria-label="t('holidayAi')"
+            density="compact"
+            hide-details
+            inset
+            color="success"
+            class="toggle"
+          />
+        </div>
         <v-autocomplete
           v-model="draft.pad_holiday_groups"
           :items="holidayGroupItems"
@@ -642,9 +657,21 @@ onMounted(() => load(false));
         </v-autocomplete>
         <v-textarea
           v-model="draft.pad_holiday_template"
-          :label="t('holidayTemplate')"
-          :placeholder="t('holidayTemplatePlaceholder')"
-          :hint="t('holidayTemplateHint')"
+          :label="
+            draft.pad_holiday_ai
+              ? t('holidayAiStyle')
+              : t('holidayTemplate')
+          "
+          :placeholder="
+            draft.pad_holiday_ai
+              ? t('holidayAiStylePlaceholder')
+              : t('holidayTemplatePlaceholder')
+          "
+          :hint="
+            draft.pad_holiday_ai
+              ? t('holidayAiStyleHint')
+              : t('holidayTemplateHint')
+          "
           persistent-hint
           counter="1000"
           maxlength="1000"

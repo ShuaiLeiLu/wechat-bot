@@ -431,6 +431,7 @@ CONFIG_METADATA_2 = {
                         "pad_invite_keywords": ["售后", "群", "进群", "拉群", "加群"],
                         "pad_invite_reply": "",
                         "pad_holiday_enabled": False,
+                        "pad_holiday_ai": True,
                         "pad_holiday_groups": [],
                         "pad_holiday_template": "",
                     },
@@ -1178,6 +1179,7 @@ CONFIG_METADATA_2 = {
                             "pad_invite_keywords": "list",
                             "pad_invite_reply": "string",
                             "pad_holiday_enabled": "bool",
+                            "pad_holiday_ai": "bool",
                             "pad_holiday_groups": "list",
                             "pad_holiday_template": "string",
                         }.items()

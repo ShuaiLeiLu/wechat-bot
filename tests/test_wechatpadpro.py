@@ -730,12 +730,88 @@ async def test_midnight_holiday_dispatch_window_idempotency_and_targets(tmp_path
     assert await pad._dispatch_holiday_greetings(midnight) == 0
     assert len(sent) == 2
 
-    # Explicit pad_holiday_groups overrides pad_groups
+    # Explicit pad_holiday_groups overrides pad_groups (fixed template when AI is off)
+    pad.policy.pad_holiday_ai = False
     pad.policy.pad_holiday_groups = ["999@chatroom"]
     pad.policy.pad_holiday_template = "🎉 {year} {holiday}好！"
     spring = datetime(2027, 2, 6, 0, 0, 2, tzinfo=SHANGHAI_TZ)
     assert await pad._dispatch_holiday_greetings(spring) == 1
     assert sent[-1] == ("999@chatroom", "🎉 2027 春节好！")
+
+
+@pytest.mark.asyncio
+async def test_ai_holiday_greeting_generates_distinct_per_group_and_falls_back(
+    tmp_path,
+):
+    from datetime import datetime
+
+    from astrbot.core.platform.platform import PlatformStatus
+    from astrbot.core.platform.sources.wechatpadpro.adapter import save_cached_groups
+    from astrbot.core.platform.sources.wechatpadpro.holidays import SHANGHAI_TZ
+
+    cache_file = tmp_path / "groups.json"
+    save_cached_groups(
+        "pad",
+        [
+            {"id": "111@chatroom", "name": "智算", "alias": "", "count": 74},
+            {"id": "222@chatroom", "name": "薅秃全球", "alias": "", "count": 311},
+        ],
+        True,
+        cache_path=cache_file,
+    )
+
+    pad = WeChatPadPro(
+        {
+            "id": "pad",
+            "pad_model": "deepseek-chat/deepseek-v41",
+            "pad_groups": ["111@chatroom", "222@chatroom"],
+            "pad_holiday_enabled": True,
+            "pad_holiday_ai": True,
+            "pad_holiday_template": "轻松有趣一点",
+        },
+        {},
+        asyncio.Queue(),
+    )
+    pad._self_id = "wxid_bot"
+    pad.status = PlatformStatus.RUNNING
+    pad._holiday_state_path_override = tmp_path / "holiday_sent.json"
+    pad._groups_cache_path_override = cache_file
+
+    gen_calls: list[dict] = []
+
+    async def fake_generator(**kwargs):
+        gen_calls.append(kwargs)
+        if kwargs["group_index"] == 0:
+            return "🧧 智算群的新年第一缕好运已送达，祝大家代码一遍过、灵感不停电！"
+        raise RuntimeError("transient LLM error")
+
+    pad._holiday_generator = fake_generator
+    sent: list[tuple[str, str]] = []
+
+    async def fake_request(path, payload=None):
+        if path == "Msg/SendTxt":
+            sent.append((payload["ToWxid"], payload["Content"]))
+        return {}
+
+    pad._request = fake_request
+
+    midnight = datetime(2027, 2, 6, 0, 0, 1, tzinfo=SHANGHAI_TZ)
+    assert await pad._dispatch_holiday_greetings(midnight) == 2
+
+    # First group got the AI-generated greeting; second group saw previous_greetings
+    # and gracefully fell back to built-in greeting when LLM raised an error.
+    assert gen_calls[0]["group_name"] == "智算"
+    assert gen_calls[0]["previous_greetings"] == []
+    assert gen_calls[0]["style_hint"] == "轻松有趣一点"
+    assert gen_calls[1]["group_name"] == "薅秃全球"
+    assert gen_calls[1]["previous_greetings"] == [
+        "🧧 智算群的新年第一缕好运已送达，祝大家代码一遍过、灵感不停电！"
+    ]
+    assert sent[0] == (
+        "111@chatroom",
+        "🧧 智算群的新年第一缕好运已送达，祝大家代码一遍过、灵感不停电！",
+    )
+    assert sent[1][0] == "222@chatroom" and "2027 春节快乐" in sent[1][1]
 
 
 @pytest.mark.asyncio

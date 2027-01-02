@@ -6,6 +6,7 @@ import json
 import re
 import time
 from collections import OrderedDict
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
@@ -28,7 +29,7 @@ from astrbot.api.platform import (
 from astrbot.core.platform.platform import PlatformStatus
 from astrbot.core.utils.astrbot_path import get_astrbot_data_path
 
-from .holidays import SHANGHAI_TZ, build_holiday_greeting
+from .holidays import SHANGHAI_TZ, build_holiday_greeting, holidays_for_date
 from .policy import ACTIVITIES, PadSettings, matches_invite_keyword
 
 
@@ -303,6 +304,7 @@ class WeChatPadPro(Platform):
         self._holiday_task: asyncio.Task | None = None
         self._holiday_state_path_override: Path | None = None
         self._groups_cache_path_override: Path | None = None
+        self._holiday_generator: Callable[..., Awaitable[str | None]] | None = None
 
     def meta(self) -> PlatformMetadata:
         return self._metadata
@@ -618,25 +620,63 @@ class WeChatPadPro(Platform):
         targets = self.policy.pad_holiday_groups or self.policy.pad_groups
         if not targets:
             return 0
-        built = build_holiday_greeting(current.date(), self.policy.pad_holiday_template)
-        if not built:
+        matches = holidays_for_date(current.date())
+        if not matches:
             return 0
-        holiday_key, greeting_text = built
+        fallback = build_holiday_greeting(
+            current.date(),
+            "" if self.policy.pad_holiday_ai else self.policy.pad_holiday_template,
+        )
+        if not fallback:
+            return 0
+        holiday_key, fallback_text = fallback
+        combined_name = "、".join(item.name for item in matches)
         bot_id = str(self.config.get("id") or "pad")
         date_str = current.date().isoformat()
         sent_map = self._load_holiday_sent()
+        cached_groups = load_cached_groups(
+            bot_id, cache_path=self._groups_cache_path_override
+        )
+        group_names = {
+            str(g.get("id")): str(g.get("name") or "").strip()
+            for g in (cached_groups.get("groups") if cached_groups else [])
+            if isinstance(g, dict) and g.get("id")
+        }
+        previous_greetings: list[str] = []
         sent_count = 0
 
-        for group in targets:
+        for idx, group in enumerate(targets):
             if not isinstance(group, str) or not group.endswith("@chatroom"):
                 continue
             record_key = f"{bot_id}:{date_str}:{holiday_key}:{group}"
             if record_key in sent_map:
                 continue
+            greeting_text = fallback_text
+            if self.policy.pad_holiday_ai and self._holiday_generator is not None:
+                try:
+                    generated = await self._holiday_generator(
+                        holiday_name=combined_name,
+                        holiday_key=holiday_key,
+                        year=current.date().year,
+                        group_name=group_names.get(group, ""),
+                        group_index=idx,
+                        previous_greetings=list(previous_greetings),
+                        style_hint=self.policy.pad_holiday_template.strip(),
+                        provider_id=self.policy.pad_model,
+                    )
+                    if isinstance(generated, str) and generated.strip():
+                        greeting_text = generated.strip()
+                except Exception as exc:
+                    logger.warning(
+                        "AI holiday greeting generation failed for %s (%s); using fallback",
+                        group,
+                        type(exc).__name__,
+                    )
             try:
                 await self._send(group, MessageChain().message(greeting_text))
                 sent_map[record_key] = int(time.time())
                 self._save_holiday_sent(sent_map)
+                previous_greetings.append(greeting_text)
                 sent_count += 1
                 logger.info(
                     "Sent %s holiday greeting to WeChat group %s",

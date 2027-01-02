@@ -101,6 +101,96 @@ class Main(star.Star):
     def __init__(self, context: star.Context):
         self.context = context
         self.games: dict[str, tuple[float, str, int]] = {}
+        self._bind_holiday_generators()
+
+    async def initialize(self) -> None:
+        self._bind_holiday_generators()
+
+    @filter.on_platform_loaded()
+    async def on_platform_loaded(self) -> None:
+        self._bind_holiday_generators()
+
+    def _bind_holiday_generators(self) -> None:
+        pm = getattr(self.context, "platform_manager", None)
+        if pm is None or not hasattr(pm, "get_insts"):
+            return
+        for inst in pm.get_insts():
+            meta = inst.meta() if hasattr(inst, "meta") else None
+            if meta is not None and getattr(meta, "name", "") == "wechatpadpro":
+                inst._holiday_generator = self._generate_holiday_greeting
+
+    async def _generate_holiday_greeting(
+        self,
+        *,
+        holiday_name: str,
+        holiday_key: str,
+        year: int,
+        group_name: str = "",
+        group_index: int = 0,
+        previous_greetings: list[str] | None = None,
+        style_hint: str = "",
+        provider_id: str = "",
+    ) -> str | None:
+        target_provider = (provider_id or "").strip()
+        if not target_provider:
+            try:
+                target_provider = await self.context.get_current_chat_provider_id("")
+            except Exception:
+                target_provider = ""
+        if not target_provider:
+            return None
+
+        angles = [
+            "温暖走心、带一点生活烟火气",
+            "轻快幽默、有巧思但不油腻",
+            "诗意清新、有画面感但自然好懂",
+            "元气满满、贴近职场与日常小确幸",
+            "真诚简短、像老朋友零点发来的一句问候",
+        ]
+        chosen_angle = angles[group_index % len(angles)]
+        etiquette = (
+            "注意：清明节气氛应庄重温和，切勿出现“快乐”“喜庆”“发财”等字眼，重点表达安康、踏青与珍惜当下。"
+            if "qingming" in holiday_key
+            else "语气温馨自然，有新意、不落俗套，避免千篇一律的“值此佳节/谨代表”式公文套话。"
+        )
+        system_prompt = (
+            "你是一个微信群智能助手，负责在节假日零点为群友送上原创祝福。\n"
+            f"{etiquette}\n"
+            "输出要求：\n"
+            "1. 只输出最终要发到群里的祝福正文，不要加引号、标题、前缀解释或 Markdown 符号。\n"
+            "2. 长度控制在 2～4 句话（约 50～130 字），自然点缀 1～2 个合适的 emoji。\n"
+            "3. 不要编造群友名字或不存在的活动。"
+        )
+
+        prompt_lines = [
+            f"现在是 {year} 年的【{holiday_name}】零点。",
+            f"本次写作风格切入点：{chosen_angle}。",
+        ]
+        if group_name:
+            prompt_lines.append(
+                f"目标微信群名称为「{group_name}」（可自然呼应群氛围，也可不硬提群名）。"
+            )
+        if style_hint:
+            prompt_lines.append(f"管理员补充要求：{style_hint}")
+        if previous_greetings:
+            avoid_block = "\n".join(
+                f"- {text[:160]}" for text in previous_greetings[-6:]
+            )
+            prompt_lines.append(
+                "以下文案刚刚已发给其他群，请务必换全新的开头、意象与表达方式，不要雷同：\n"
+                + avoid_block
+            )
+        prompt_lines.append("请生成这条全新的零点节日祝福：")
+
+        result = await self.context.llm_generate(
+            chat_provider_id=target_provider,
+            system_prompt=system_prompt,
+            prompt="\n".join(prompt_lines),
+            temperature=0.95,
+            max_tokens=1024,
+        )
+        text = (result.completion_text or "").strip().strip('"“”')
+        return text or None
 
     @filter.platform_adapter_type(filter.PlatformAdapterType.WECHATPADPRO)
     @filter.regex(

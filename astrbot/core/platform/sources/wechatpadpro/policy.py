@@ -81,6 +81,7 @@ class PadSettings(BaseModel):
     )
     pad_invite_reply: str = Field(default="", max_length=500)
     pad_holiday_enabled: bool = False
+    pad_holiday_ai: bool = True
     pad_holiday_groups: list[str] = Field(default_factory=list)
     pad_holiday_template: str = Field(default="", max_length=1000)
 
