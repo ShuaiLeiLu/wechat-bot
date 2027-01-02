@@ -31,6 +31,7 @@
     "retained": "已保留",
     "members": "{n} 人",
     "empty": "没有匹配的微信群",
+    "emptyNoCache": "暂无已缓存的微信群，需要标记新群时请点击右上角「刷新列表」。",
     "total": "共 {n} 个群",
     "updated": "更新于 {time}",
     "saveHint": "点击右上角「保存更改」后生效",

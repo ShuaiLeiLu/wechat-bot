@@ -143,8 +143,9 @@ async def test_private_chat_accepts_only_contacts_and_isolates_reply_target(
 
 
 @pytest.mark.asyncio
-async def test_contact_pagination_and_unresolved_room():
+async def test_contact_pagination_and_unresolved_room(tmp_path):
     pad = WeChatPadPro({"id": "pad", "pad_private": "all"}, {}, asyncio.Queue())
+    pad._groups_cache_path_override = tmp_path / "groups_cache.json"
 
     async def responses(path, body=None):
         if path.startswith("Group/"):
@@ -735,3 +736,38 @@ async def test_midnight_holiday_dispatch_window_idempotency_and_targets(tmp_path
     spring = datetime(2027, 2, 6, 0, 0, 2, tzinfo=SHANGHAI_TZ)
     assert await pad._dispatch_holiday_greetings(spring) == 1
     assert sent[-1] == ("999@chatroom", "🎉 2027 春节好！")
+
+
+@pytest.mark.asyncio
+async def test_group_list_persists_cache_for_manual_refresh_only(tmp_path):
+    from astrbot.core.platform.sources.wechatpadpro.adapter import (
+        load_cached_groups,
+    )
+
+    cache_file = tmp_path / "groups_cache.json"
+    assert load_cached_groups("pad", cache_path=cache_file) is None
+
+    pad = WeChatPadPro({"id": "pad"}, {}, asyncio.Queue())
+    pad._groups_cache_path_override = cache_file
+    pad._request = AsyncMock(
+        return_value={
+            "complete": True,
+            "group_details": [
+                {
+                    "id": "58203710927@chatroom",
+                    "name": "智算",
+                    "hydrated": True,
+                    "member_count": 74,
+                }
+            ],
+        }
+    )
+
+    refreshed = await pad.list_groups(force=True)
+    assert refreshed["groups"] == [
+        {"id": "58203710927@chatroom", "name": "智算", "alias": "", "count": 74}
+    ]
+    assert isinstance(refreshed["updated_at"], int) and refreshed["updated_at"] > 0
+
+    cached = load_cached_groups("pad", cache_path=cache_file)
+    assert cached == refreshed

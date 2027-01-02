@@ -140,7 +140,7 @@ const persona = computed(() =>
 );
 async function load(force = false) {
   if (busy.value) return;
-  busy.value = true;
+  if (force) busy.value = true;
   warning.value = "";
   try {
     const { data } = await botApi.wechatSettings(props.botId, force);
@@ -148,18 +148,24 @@ async function load(force = false) {
     options.value = data.data;
     if (!Array.isArray(data.data.groups)) throw new Error("Groups unavailable");
     catalogue.value = data.data.groups;
-    if (!data.data.complete) warning.value = "partial";
-    updated.value = new Date().toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    if (!data.data.complete && catalogue.value.length > 0) {
+      warning.value = "partial";
+    }
+    const ts = Number(data.data.updated_at);
+    updated.value =
+      Number.isFinite(ts) && ts > 0
+        ? new Date(ts * 1000).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : "";
   } catch {
-    warning.value = "failed";
+    if (force) warning.value = "failed";
   } finally {
     busy.value = false;
   }
 }
-onMounted(() => load());
+onMounted(() => load(false));
 </script>
 
 <template>
@@ -244,7 +250,9 @@ onMounted(() => load());
           }}</span>
         </label>
       </div>
-      <p v-else-if="!busy && !warning" class="empty">{{ t("empty") }}</p>
+      <p v-else-if="!busy && !warning" class="empty">
+        {{ catalogue.length === 0 && !query ? t("emptyNoCache") : t("empty") }}
+      </p>
       <div class="row foot">
         <small
           >{{ t("total", { n: catalogue.length }) }}

@@ -62,6 +62,65 @@ def _is_confirmed_text_receipt(result: dict) -> bool:
 _CNY_AMOUNT_RE = re.compile(r"(?:[¥￥]\s*)?(\d+(?:\.\d{1,2})?)\s*元?")
 
 
+def _groups_cache_path(override: Path | None = None) -> Path:
+    if override is not None:
+        return override
+    return Path(get_astrbot_data_path()) / "wechatpadpro_groups_cache.json"
+
+
+def load_cached_groups(bot_id: str, *, cache_path: Path | None = None) -> dict | None:
+    """Return the persisted group list cache for ``bot_id``, or ``None`` if absent."""
+    path = _groups_cache_path(cache_path)
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, ValueError, TypeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    entry = data.get(bot_id)
+    if not isinstance(entry, dict) or not isinstance(entry.get("groups"), list):
+        return None
+    updated_at = entry.get("updated_at")
+    return {
+        "groups": entry["groups"],
+        "complete": bool(entry.get("complete", True)),
+        "updated_at": int(updated_at) if isinstance(updated_at, (int, float)) else None,
+    }
+
+
+def save_cached_groups(
+    bot_id: str,
+    groups: list[dict],
+    complete: bool,
+    *,
+    updated_at: int | None = None,
+    cache_path: Path | None = None,
+) -> int:
+    """Persist the fetched group list for ``bot_id`` so page opens skip remote calls."""
+    ts = int(time.time()) if updated_at is None else int(updated_at)
+    path = _groups_cache_path(cache_path)
+    existing: dict = {}
+    if path.exists():
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                existing = raw
+        except (OSError, json.JSONDecodeError, ValueError, TypeError):
+            existing = {}
+    existing[bot_id] = {
+        "groups": groups,
+        "complete": bool(complete),
+        "updated_at": ts,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(path)
+    return ts
+
+
 def _parse_cny_fen(text: str) -> int:
     """Parse a CNY yuan amount string such as '￥12.34' into positive fen."""
     if not isinstance(text, str):
@@ -243,6 +302,7 @@ class WeChatPadPro(Platform):
         self._bg_tasks: set[asyncio.Task] = set()
         self._holiday_task: asyncio.Task | None = None
         self._holiday_state_path_override: Path | None = None
+        self._groups_cache_path_override: Path | None = None
 
     def meta(self) -> PlatformMetadata:
         return self._metadata
@@ -315,9 +375,25 @@ class WeChatPadPro(Platform):
                 entries.setdefault(
                     group, {"id": group, "name": "", "alias": "", "count": None}
                 )
+        groups = list(entries.values())
+        complete = bool(data.get("complete"))
+        updated_at = int(time.time())
+        bot_id = str(self.config.get("id") or "")
+        if bot_id:
+            try:
+                updated_at = save_cached_groups(
+                    bot_id,
+                    groups,
+                    complete,
+                    updated_at=updated_at,
+                    cache_path=self._groups_cache_path_override,
+                )
+            except OSError:
+                logger.warning("Failed to persist WeChat group list cache")
         return {
-            "groups": list(entries.values()),
-            "complete": bool(data.get("complete")),
+            "groups": groups,
+            "complete": complete,
+            "updated_at": updated_at,
         }
 
     async def _load_contacts(self) -> None:

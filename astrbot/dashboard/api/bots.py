@@ -104,6 +104,7 @@ async def wechat_pad_settings(
     """Load the saved platform's groups, chat models and persona choices."""
     from datetime import datetime
 
+    from astrbot.core.platform.sources.wechatpadpro.adapter import load_cached_groups
     from astrbot.core.platform.sources.wechatpadpro.holidays import (
         SHANGHAI_TZ,
         upcoming_holidays,
@@ -129,9 +130,16 @@ async def wechat_pad_settings(
         "default_persona": agent.get("persona", {}).get("persona_id", ""),
         "default_prompt": agent.get("persona", {}).get("system_prompt", ""),
         "upcoming_holidays": upcoming_holidays(datetime.now(SHANGHAI_TZ).date()),
-        "groups": None,
-        "complete": False,
+        "groups": [],
+        "complete": True,
+        "updated_at": None,
     }
+    if not force:
+        cached = load_cached_groups(bot_id)
+        if cached is not None:
+            result.update(cached)
+        return ok(result)
+
     platform = next(
         (
             p
@@ -142,7 +150,7 @@ async def wechat_pad_settings(
     )
     if platform:
         try:
-            result.update(await platform.list_groups(force))
+            result.update(await platform.list_groups(force=True))
         except (
             aiohttp.ClientError,
             TimeoutError,
@@ -153,6 +161,8 @@ async def wechat_pad_settings(
         ):
             # Keep model and persona controls usable during a gateway outage.
             result["groups"] = None
+    else:
+        result["groups"] = None
     return ok(result)
 
 

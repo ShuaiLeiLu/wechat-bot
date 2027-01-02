@@ -31,6 +31,7 @@
     "retained": "Retained",
     "members": "{n} members",
     "empty": "No matching groups",
+    "emptyNoCache": "No cached groups yet. Click Refresh when you want to load or add new groups.",
     "total": "{n} groups",
     "updated": "Updated {time}",
     "saveHint": "Use Save changes to apply",
